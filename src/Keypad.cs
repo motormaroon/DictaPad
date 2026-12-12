@@ -472,10 +472,8 @@ internal sealed class Keypad : Form
         float total = 0;
         for (int i = 0; i < parts.Length; i++)
         {
-            widths[i] = parts[i] == "⏎" ? em * 0.85f
-                : parts[i] == "⇧" ? em * 0.7f
-                : parts[i] == "↶" || parts[i] == "↷" ? em * 0.95f
-                : TextRenderer.MeasureText(g, parts[i], font, Size.Empty, LabelFlags).Width;
+            float glyph = GlyphWidth(parts[i], em);
+            widths[i] = glyph > 0 ? glyph : TextRenderer.MeasureText(g, parts[i], font, Size.Empty, LabelFlags).Width;
             total += widths[i] + (i > 0 ? space : 0);
         }
 
@@ -490,10 +488,89 @@ internal sealed class Keypad : Form
                 DrawShift(g, box, colour, em);
             else if (parts[i] == "↶" || parts[i] == "↷")
                 DrawTurn(g, box, colour, em, parts[i] == "↷");
+            else if (parts[i] == "␣")
+                DrawSpaceBar(g, box, colour, em);
+            else if (parts[i] == "⎙")
+                DrawCamera(g, box, colour, em);
+            else if (parts[i] == "⊖" || parts[i] == "⊕")
+                DrawMagnifier(g, box, colour, em, parts[i] == "⊕");
             else
                 TextRenderer.DrawText(g, parts[i], font, new Rectangle((int)Math.Round(x), r.Top, (int)Math.Ceiling(widths[i]) + 1, r.Height), colour,
                     LabelFlags | TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
             x += widths[i] + space;
+        }
+    }
+
+    // The width of a glyph drawn as a shape, or 0 for text.
+    private static float GlyphWidth(string part, float em)
+    {
+        switch (part)
+        {
+            case "⏎": return em * 0.85f;
+            case "⇧": return em * 0.7f;
+            case "↶":
+            case "↷": return em * 0.95f;
+            case "␣": return em * 1.5f;
+            case "⎙": return em * 1.2f;
+            case "⊖":
+            case "⊕": return em * 0.95f;
+            default: return 0;
+        }
+    }
+
+    // ␣: the bracket of a space bar.
+    private static void DrawSpaceBar(Graphics g, RectangleF box, Color colour, float em)
+    {
+        using (var pen = new Pen(colour, Math.Max(1.4f, em * 0.1f)))
+        {
+            pen.StartCap = pen.EndCap = LineCap.Round;
+            pen.LineJoin = LineJoin.Round;
+            float left = box.Left + em * 0.05f, right = box.Right - em * 0.05f;
+            float top = box.Top + em * 0.45f, bottom = box.Top + em * 0.78f;
+            g.DrawLines(pen, new[] { new PointF(left, top), new PointF(left, bottom), new PointF(right, bottom), new PointF(right, top) });
+        }
+    }
+
+    // ⎙ (Print Screen): a camera.
+    private void DrawCamera(Graphics g, RectangleF box, Color colour, float em)
+    {
+        using (var pen = new Pen(colour, Math.Max(1.4f, em * 0.09f)))
+        {
+            pen.LineJoin = LineJoin.Round;
+            var body = new RectangleF(box.Left + em * 0.05f, box.Top + em * 0.28f, box.Width - em * 0.1f, em * 0.62f);
+            using (GraphicsPath path = Rounded(body, em * 0.12f))
+                g.DrawPath(pen, path);
+            // The viewfinder bump on top.
+            float bumpW = body.Width * 0.36f, bumpLeft = body.Left + body.Width * 0.18f;
+            g.DrawLines(pen, new[]
+            {
+                new PointF(bumpLeft, body.Top), new PointF(bumpLeft + bumpW * 0.18f, body.Top - em * 0.14f),
+                new PointF(bumpLeft + bumpW * 0.82f, body.Top - em * 0.14f), new PointF(bumpLeft + bumpW, body.Top),
+            });
+            float lens = em * 0.34f;
+            g.DrawEllipse(pen, body.Left + body.Width / 2f - lens / 2f, body.Top + body.Height / 2f - lens / 2f, lens, lens);
+        }
+    }
+
+    // ⊖ / ⊕ (zoom out / in): a magnifying glass with − or + inside.
+    private static void DrawMagnifier(Graphics g, RectangleF box, Color colour, float em, bool plus)
+    {
+        using (var pen = new Pen(colour, Math.Max(1.4f, em * 0.09f)))
+        {
+            pen.StartCap = pen.EndCap = LineCap.Round;
+            float d = em * 0.66f;
+            float left = box.Left + em * 0.04f, top = box.Top + em * 0.08f;
+            g.DrawEllipse(pen, left, top, d, d);
+            float cx = left + d / 2f, cy = top + d / 2f, arm = d * 0.24f;
+            g.DrawLine(pen, cx - arm, cy, cx + arm, cy);
+            if (plus)
+                g.DrawLine(pen, cx, cy - arm, cx, cy + arm);
+            using (var handle = new Pen(colour, Math.Max(2f, em * 0.14f)))
+            {
+                handle.StartCap = handle.EndCap = LineCap.Round;
+                float start = d * 0.5f * 0.7071f;
+                g.DrawLine(handle, cx + start + em * 0.04f, cy + start + em * 0.04f, box.Right - em * 0.06f, box.Top + em * 0.94f);
+            }
         }
     }
 

@@ -22,12 +22,23 @@ internal sealed class KeyDef
 
     internal bool IsMic { get { return Kind == KeyKind.Hold; } }
 
-    // One-character labels (punctuation, ⌫, ⏎, ⋯) are drawn larger than word labels.
-    // ⏎, ⇧, ↶ and ↷ are drawn as shapes by the keypad: Windows' fonts show some as coloured emoji.
-    internal bool BigLabel { get { return Label.Length == 1; } }
+    // Keys show a glyph wherever its meaning is obvious, words only where it isn't (Del, ⌫ Word,
+    // Ctrl ⏎, 100%). Labels made only of glyphs are drawn larger than labels with words.
+    // ⏎ ⇧ ↶ ↷ ␣ ⎙ ⊖ ⊕ are drawn as shapes by the keypad (Windows' fonts turn some into coloured
+    // emoji, and ⎙ ⊖ ⊕ stand for a camera and magnifiers no font has).
+    internal bool BigLabel
+    {
+        get
+        {
+            foreach (string part in Label.Split(' '))
+                if (part.Length != 1)
+                    return false;
+            return true;
+        }
+    }
 
     // Typed punctuation gets its own bigger, bold font: . , ' and : are tiny in a normal one.
-    internal bool IsPunctuation { get { return Kind == KeyKind.Text && Label.Length == 1; } }
+    internal bool IsPunctuation { get { return Kind == KeyKind.Text && Label == Text; } }
 
     // ? and ! are full-height glyphs, so in that font they would tower over the rest: they get a smaller size.
     internal bool IsTallPunctuation { get { return Label == "?" || Label == "!"; } }
@@ -47,10 +58,10 @@ internal static class KeyLayout
         Text(",", ",", 0, 5, 2),
         Text("?", "?", 0, 7, 2),
         Text("\"", "\"", 0, 9, 2),
-        Text("Space", " ", 0, 11, 3),
-        Tap("↶ Undo", "Undo (Ctrl+Z)", Mods.Ctrl, KeySender.VkZ, 0, 14, 3),
-        Tap("Redo ↷", "Redo (Ctrl+Y)", Mods.Ctrl, KeySender.VkY, 0, 17, 3),
-        new KeyDef { Label = "PrtSc", Name = "Print Screen", Kind = KeyKind.Screenshot, Vk = KeySender.VkPrintScreen, Row = 0, Column = 20, ColumnSpan = 3 },
+        Text("␣", " ", 0, 11, 3),
+        Tap("↶", "Undo (Ctrl+Z)", Mods.Ctrl, KeySender.VkZ, 0, 14, 3),
+        Tap("↷", "Redo (Ctrl+Y)", Mods.Ctrl, KeySender.VkY, 0, 17, 3),
+        new KeyDef { Label = "⎙", Name = "Print Screen", Kind = KeyKind.Screenshot, Vk = KeySender.VkPrintScreen, Row = 0, Column = 20, ColumnSpan = 3 },
 
         Repeat("⌫", "Backspace", Mods.None, KeySender.VkBackspace, 1, 3, 2),
         Repeat("⌫ Word", "Delete word (Ctrl+Backspace)", Mods.Ctrl, KeySender.VkBackspace, 1, 5, 3),
@@ -64,8 +75,8 @@ internal static class KeyLayout
     // The fold-out row; Row 0 here means the first row below the main rows.
     internal static readonly KeyDef[] Fold =
     {
-        Tap("Zoom −", "Zoom out (Ctrl+Numpad −)", Mods.Ctrl, KeySender.VkSubtract, 0, 0, 4),
-        Tap("Zoom +", "Zoom in (Ctrl+Numpad +)", Mods.Ctrl, KeySender.VkAdd, 0, 4, 4),
+        Tap("⊖", "Zoom out (Ctrl+Numpad −)", Mods.Ctrl, KeySender.VkSubtract, 0, 0, 4),
+        Tap("⊕", "Zoom in (Ctrl+Numpad +)", Mods.Ctrl, KeySender.VkAdd, 0, 4, 4),
         Tap("100%", "Reset zoom (Ctrl+0)", Mods.Ctrl, KeySender.VkZero, 0, 8, 4),
         Text("!", "!", 0, 12, 2),
         Text(":", ":", 0, 14, 2),

@@ -18,7 +18,7 @@ internal static class Screenshots
         Directory.CreateDirectory(folder);
         Native.UsePerMonitorDpi();
 
-        Save(folder, "keypad-dark.png", Theme.Dark, false, "↶ Undo");
+        Save(folder, "keypad-dark.png", Theme.Dark, false, "↶");
         Save(folder, "keypad-fold-light.png", Theme.Light, true, null);
         return 0;
     }

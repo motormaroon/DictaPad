@@ -4,7 +4,7 @@
 
 DictaPad is a small floating keypad for working **hands off the keyboard** with speech-to-text. Start and stop dictation, fix what was transcribed, and send it, all with the mouse. It never takes the focus, so every key lands in the window you were typing in.
 
-![The DictaPad keypad in Dark: a tall microphone key on the left, then two rows of keys for punctuation, Space, Undo, Redo, Print Screen, the delete keys and the three Enter keys](docs/keypad-dark.png)
+![The DictaPad keypad in Dark: a tall microphone key on the left, then two rows of keys: punctuation, space bar, undo and redo arrows, a camera for Print Screen, the delete keys and the three Enter keys](docs/keypad-dark.png)
 
 ## Get it
 
@@ -21,9 +21,9 @@ The files are not code-signed yet, so Windows SmartScreen may warn the first tim
 |---|---|
 | 🎤 | Presses **Ctrl+Space** for your speech-to-text program (for example Handy or Hex). A quick click starts or stops dictation in toggle mode; hold it down for push-to-talk. |
 | `.` `,` `?` `"` | Types the character, correctly on any keyboard layout. |
-| Space | Types a space. |
-| Undo / Redo | Ctrl+Z / Ctrl+Y. |
-| PrtSc | Print Screen. DictaPad hides itself first, so it isn't in your screenshot, and comes back when the capture is done. |
+| ␣ (space bar) | Types a space. |
+| ↶ / ↷ | Undo (Ctrl+Z) / Redo (Ctrl+Y). |
+| 📷 (camera) | Print Screen. DictaPad hides itself first, so it isn't in your screenshot, and comes back when the capture is done. |
 | ⌫ | Backspace. Hold it to repeat, like the real key. |
 | ⌫ Word | Ctrl+Backspace: deletes the word before the cursor. Repeats while held. |
 | Del | Delete. Repeats while held. |
@@ -32,9 +32,11 @@ The files are not code-signed yet, so Windows SmartScreen may warn the first tim
 | Ctrl ↵ | Ctrl+Enter: sends in apps that use it. |
 | ⋯ | Opens or closes a third row with the less common keys. |
 
-The third row holds **Zoom −**, **Zoom +** and **100%** (Ctrl+Numpad −, Ctrl+Numpad +, Ctrl+0, for zooming browsers and most apps when you sit further from the screen) and the `!` `:` `'` characters.
+The third row holds the zoom keys, a magnifier with **−**, a magnifier with **+**, and **100%** (Ctrl+Numpad −, Ctrl+Numpad +, Ctrl+0, for zooming browsers and most apps when you sit further from the screen), and the `!` `:` `'` characters.
 
-![DictaPad in Light with the third row open: Zoom minus, Zoom plus, 100%, exclamation mark, colon and apostrophe](docs/keypad-fold-light.png)
+Keys show a symbol wherever its meaning is obvious, and words only where it isn't (Del, ⌫ Word, Ctrl ↵, 100%).
+
+![DictaPad in Light with the third row open: zoom out and zoom in magnifiers, 100%, exclamation mark, colon and apostrophe](docs/keypad-fold-light.png)
 
 Click a key to use it; to cancel a click, move off the key before letting go. The 🎤 and delete keys act as soon as you press them, like real keys.
 
