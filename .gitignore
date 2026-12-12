@@ -1,0 +1,6 @@
+# Build output
+DictaPad.exe
+dist/
+
+# Portable settings
+DictaPad.settings.json
