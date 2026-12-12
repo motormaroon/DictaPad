@@ -36,7 +36,7 @@ internal sealed class Keypad : Form
     private Size expandedSize, collapsedSize;
     private readonly List<Cell> cells = new List<Cell>();
     private Rectangle gripRect, collapseRect, closeRect;
-    private Font wordFont, bigFont;
+    private Font wordFont, bigFont, punctuationFont, tallPunctuationFont;
 
     // Pointer state.
     private Cell hover, pressed;
@@ -263,6 +263,8 @@ internal sealed class Keypad : Form
         DisposeFonts();
         wordFont = new Font("Segoe UI Symbol", Scale(keyHeight * 0.30), FontStyle.Regular, GraphicsUnit.Pixel);
         bigFont = new Font("Segoe UI Symbol", Scale(keyHeight * 0.46), FontStyle.Regular, GraphicsUnit.Pixel);
+        punctuationFont = new Font("Segoe UI", Scale(keyHeight * 0.66), FontStyle.Bold, GraphicsUnit.Pixel);
+        tallPunctuationFont = new Font("Segoe UI", Scale(keyHeight * 0.5), FontStyle.Bold, GraphicsUnit.Pixel);
 
         hover = null;
         if (apply)
@@ -285,7 +287,9 @@ internal sealed class Keypad : Form
     {
         if (wordFont != null) wordFont.Dispose();
         if (bigFont != null) bigFont.Dispose();
-        wordFont = bigFont = null;
+        if (punctuationFont != null) punctuationFont.Dispose();
+        if (tallPunctuationFont != null) tallPunctuationFont.Dispose();
+        wordFont = bigFont = punctuationFont = tallPunctuationFont = null;
     }
 
     private Point DefaultLocation()
@@ -452,7 +456,7 @@ internal sealed class Keypad : Form
         if (key.IsMic)
             DrawMic(g, cell.Bounds, fore);
         else
-            DrawLabel(g, key.Label, key.BigLabel ? bigFont : wordFont, cell.Bounds, fore);
+            DrawLabel(g, key.Label, key.IsTallPunctuation ? tallPunctuationFont : key.IsPunctuation ? punctuationFont : key.BigLabel ? bigFont : wordFont, cell.Bounds, fore);
     }
 
     private const TextFormatFlags LabelFlags = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
@@ -470,6 +474,7 @@ internal sealed class Keypad : Form
         {
             widths[i] = parts[i] == "⏎" ? em * 0.85f
                 : parts[i] == "⇧" ? em * 0.7f
+                : parts[i] == "↶" || parts[i] == "↷" ? em * 0.95f
                 : TextRenderer.MeasureText(g, parts[i], font, Size.Empty, LabelFlags).Width;
             total += widths[i] + (i > 0 ? space : 0);
         }
@@ -483,6 +488,8 @@ internal sealed class Keypad : Form
                 DrawEnter(g, box, colour, em);
             else if (parts[i] == "⇧")
                 DrawShift(g, box, colour, em);
+            else if (parts[i] == "↶" || parts[i] == "↷")
+                DrawTurn(g, box, colour, em, parts[i] == "↷");
             else
                 TextRenderer.DrawText(g, parts[i], font, new Rectangle((int)Math.Round(x), r.Top, (int)Math.Ceiling(widths[i]) + 1, r.Height), colour,
                     LabelFlags | TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
@@ -501,6 +508,22 @@ internal sealed class Keypad : Form
             float top = box.Top + em * 0.22f, mid = box.Top + em * 0.66f, head = em * 0.2f;
             g.DrawLines(pen, new[] { new PointF(right, top), new PointF(right, mid), new PointF(left, mid) });
             g.DrawLines(pen, new[] { new PointF(left + head, mid - head), new PointF(left, mid), new PointF(left + head, mid + head) });
+        }
+    }
+
+    // ↶ (undo) and ↷ (redo): an arc over the top, ending in an arrowhead pointing down.
+    private static void DrawTurn(Graphics g, RectangleF box, Color colour, float em, bool redo)
+    {
+        using (var pen = new Pen(colour, Math.Max(1.4f, em * 0.1f)))
+        {
+            pen.StartCap = pen.EndCap = LineCap.Round;
+            pen.LineJoin = LineJoin.Round;
+            var arc = new RectangleF(box.Left + em * 0.15f, box.Top + em * 0.25f, box.Width - em * 0.3f, em * 0.7f);
+            g.DrawArc(pen, arc, 180, 180);
+            float end = redo ? arc.Right : arc.Left;
+            float mid = arc.Top + arc.Height / 2f, head = em * 0.2f;
+            float tip = mid + em * 0.1f;
+            g.DrawLines(pen, new[] { new PointF(end - head, tip - head), new PointF(end, tip), new PointF(end + head, tip - head) });
         }
     }
 

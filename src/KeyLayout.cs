@@ -23,8 +23,14 @@ internal sealed class KeyDef
     internal bool IsMic { get { return Kind == KeyKind.Hold; } }
 
     // One-character labels (punctuation, ⌫, ⏎, ⋯) are drawn larger than word labels.
-    // ⏎ and ⇧ are drawn as shapes by the keypad: Windows' fonts show them as coloured emoji.
+    // ⏎, ⇧, ↶ and ↷ are drawn as shapes by the keypad: Windows' fonts show some as coloured emoji.
     internal bool BigLabel { get { return Label.Length == 1; } }
+
+    // Typed punctuation gets its own bigger, bold font: . , ' and : are tiny in a normal one.
+    internal bool IsPunctuation { get { return Kind == KeyKind.Text && Label.Length == 1; } }
+
+    // ? and ! are full-height glyphs, so in that font they would tower over the rest: they get a smaller size.
+    internal bool IsTallPunctuation { get { return Label == "?" || Label == "!"; } }
 }
 
 // Where every key sits. The grid is 23 half-key columns wide; a row is one key tall.
@@ -42,8 +48,8 @@ internal static class KeyLayout
         Text("?", "?", 0, 7, 2),
         Text("\"", "\"", 0, 9, 2),
         Text("Space", " ", 0, 11, 3),
-        Tap("Undo", "Undo (Ctrl+Z)", Mods.Ctrl, KeySender.VkZ, 0, 14, 3),
-        Tap("Redo", "Redo (Ctrl+Y)", Mods.Ctrl, KeySender.VkY, 0, 17, 3),
+        Tap("↶ Undo", "Undo (Ctrl+Z)", Mods.Ctrl, KeySender.VkZ, 0, 14, 3),
+        Tap("Redo ↷", "Redo (Ctrl+Y)", Mods.Ctrl, KeySender.VkY, 0, 17, 3),
         new KeyDef { Label = "PrtSc", Name = "Print Screen", Kind = KeyKind.Screenshot, Vk = KeySender.VkPrintScreen, Row = 0, Column = 20, ColumnSpan = 3 },
 
         Repeat("⌫", "Backspace", Mods.None, KeySender.VkBackspace, 1, 3, 2),
