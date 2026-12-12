@@ -4,3 +4,8 @@ dist/
 
 # Portable settings
 DictaPad.settings.json
+
+# Diagnostics
+DictaPad.log
+DictaPad.self-test.txt
+tools/*.exe

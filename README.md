@@ -1,17 +1,109 @@
 # DictaPad
 
-A small floating keypad for working hands off the keyboard with speech-to-text: start and stop dictation, fix what was transcribed, and send it, all with the mouse.
+![DictaPad's icon: a blue rounded square holding a small white keypad](docs/icon.png)
 
-Work in progress. See [docs/design.md](docs/design.md) and [docs/plan.md](docs/plan.md).
+DictaPad is a small floating keypad for working **hands off the keyboard** with speech-to-text. Start and stop dictation, fix what was transcribed, and send it, all with the mouse. It never takes the focus, so every key lands in the window you were typing in.
+
+![The DictaPad keypad in Dark: a tall microphone key on the left, then two rows of keys for punctuation, Space, Undo, Redo, Print Screen, the delete keys and the three Enter keys](docs/keypad-dark.png)
+
+## Get it
+
+Download one of these from the [Releases](https://github.com/motormaroon/DictaPad/releases) page. Both need Windows 10 (version 1703) or later and nothing else.
+
+- **DictaPad-Setup-x.y.z.exe**: installs for you alone, without an administrator prompt, into `%LocalAppData%\Programs\DictaPad`. It adds a Start menu entry and an uninstaller under **Settings > Apps > Installed apps**, and can start DictaPad when you sign in.
+- **DictaPad-x.y.z-portable.zip**: just the program. Unzip it anywhere and run `DictaPad.exe`.
+
+The files are not code-signed yet, so Windows SmartScreen may warn the first time you run one: choose **More info**, then **Run anyway**.
+
+## The keys
+
+| Key | What it does |
+|---|---|
+| 🎤 | Presses **Ctrl+Space** for your speech-to-text program (for example Handy or Hex). A quick click starts or stops dictation in toggle mode; hold it down for push-to-talk. |
+| `.` `,` `?` `"` | Types the character, correctly on any keyboard layout. |
+| Space | Types a space. |
+| Undo / Redo | Ctrl+Z / Ctrl+Y. |
+| PrtSc | Print Screen. DictaPad hides itself first, so it isn't in your screenshot, and comes back when the capture is done. |
+| ⌫ | Backspace. Hold it to repeat, like the real key. |
+| ⌫ Word | Ctrl+Backspace: deletes the word before the cursor. Repeats while held. |
+| Del | Delete. Repeats while held. |
+| ↵ | Enter. |
+| ⇧ ↵ | Shift+Enter: usually a new line without sending. |
+| Ctrl ↵ | Ctrl+Enter: sends in apps that use it. |
+| ⋯ | Opens or closes a third row with the less common keys. |
+
+The third row holds **Zoom −**, **Zoom +** and **100%** (Ctrl+Numpad −, Ctrl+Numpad +, Ctrl+0, for zooming browsers and most apps when you sit further from the screen) and the `!` `:` `'` characters.
+
+![DictaPad in Light with the third row open: Zoom minus, Zoom plus, 100%, exclamation mark, colon and apostrophe](docs/keypad-fold-light.png)
+
+Click a key to use it; to cancel a click, move off the key before letting go. The 🎤 and delete keys act as soon as you press them, like real keys.
+
+## Moving it and putting it away
+
+- **Drag** the keypad by its top strip (the `⠿` dots on the left). It remembers where you leave it.
+- The **triangle** in the top strip collapses it to a small icon at the nearer side of the screen. Click the icon to bring the keypad back, or drag it to move it.
+- **✕** hides it in the tray. Click the tray icon, or start DictaPad again, to bring it back.
+- **Tuck away when unused** keeps the keypad from sitting lit in one place, which can burn into an OLED screen: after the chosen time without use it collapses to its icon, and after the same time again it hides in the tray.
+
+## The tray menu
+
+Right-click DictaPad's tray icon:
+
+| Item | What it does |
+|---|---|
+| **Show DictaPad** | Brings the keypad back. Left-clicking the tray icon does the same. |
+| **Size** | **Small**, **Medium** or **Large** keys. Bigger keys are easier to hit from further away. |
+| **Theme** | **Dark** (the default), **Light**, or **System** to follow Windows' light or dark mode. Every label is 7:1 contrast or better. In Windows' high-contrast mode, DictaPad uses your high-contrast colours. |
+| **Start with Windows** | **Off**, **Show keypad**, **Show minimized icon** or **Keep hidden in tray**. |
+| **Tuck away when unused** | After **5**, **10** (the default), **15** or **30 minutes**, **1 hour**, or **Never**. |
+| **Hide during screenshots** | On by default. Turn it off to keep the keypad in your screenshots. |
+| **Help** | **Check for updates**, **Open log** and **About DictaPad**. |
+| **Exit** | Closes DictaPad. |
+
+DictaPad cannot press keys in a window that runs as administrator (Windows does not allow it), and says so if you try.
+
+## Updates
+
+**Help > Check for updates** looks for a newer GitHub release, only when you ask. An installed copy downloads the installer, checks it against the release's `SHA256SUMS.txt`, and installs it; Setup closes DictaPad and starts the new version. A portable copy opens the release page instead.
+
+## Command line
+
+| Command | What it does |
+|---|---|
+| `DictaPad.exe` | Starts DictaPad, or brings up the keypad of the copy already running. |
+| `DictaPad.exe --startup` | Starts with just the tray icon. |
+| `DictaPad.exe --startup-visible` | Starts with the keypad showing. |
+| `DictaPad.exe --startup-minimized` | Starts with the small floating icon. |
+| `DictaPad.exe --exit` | Closes the running copy and waits until it has gone. |
+| `DictaPad.exe --self-test` | Runs the built-in checks, writes `DictaPad.self-test.txt` next to the exe, and exits with 0 when all pass. |
+
+## Settings
+
+The portable copy keeps its settings in `DictaPad.settings.json` next to `DictaPad.exe`; keep the file with the program when you move the folder. Installed copies keep them in `HKCU\Software\DictaPad`; uninstalling keeps them for a later install, and deleting that key clears them.
+
+**Start with Windows** is the `DictaPad` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Uninstalling removes it when it belongs to that installation.
 
 ## Build it
 
-Uses the C# compiler that comes with Windows; there is no SDK to install.
+Everything uses the C# compiler that comes with Windows; there is no SDK to install.
 
 ```powershell
-.\build.ps1
+.\build.ps1                       # builds DictaPad.exe
+.\release.ps1                     # builds the zip, installer and SHA256SUMS.txt into dist\ (needs Inno Setup 6)
+.\release.ps1 -Publish            # ...and creates the GitHub release (needs gh)
+.\installer\test-installer.ps1    # installs, upgrades and uninstalls a test copy, then checks the results
+.\make-icon.ps1                   # redraws DictaPad.ico from src\IconArt.cs, when the icon's look changes
 ```
+
+The version is set once, in `src\Program.cs`. To redraw the README pictures:
+
+```powershell
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /out:tools\Screenshots.exe /main:Screenshots /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll src\*.cs tools\Screenshots.cs
+.\tools\Screenshots.exe docs
+```
+
+The design and build plan are in [docs/design.md](docs/design.md) and [docs/plan.md](docs/plan.md).
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE). Use, change and share it freely; keep the license notice with any copy.

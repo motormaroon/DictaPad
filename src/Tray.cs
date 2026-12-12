@@ -1,18 +1,65 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
-using System.Drawing.Drawing2D;
+using System.Threading;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
-// The tray icon and its menu. For now only Exit; step 6 adds the full menu from the design.
+// The tray icon, its menu, and the app's lifetime. Owns the keypad and the settings.
 internal sealed class Tray : ApplicationContext
 {
+    private readonly AppSettings settings;
+    private readonly Keypad keypad;
     private readonly NotifyIcon icon;
     private readonly ContextMenuStrip menu;
+    private readonly Control invoker;
+    private readonly System.Windows.Forms.Timer tuckTimer = new System.Windows.Forms.Timer();
+    private readonly List<RegisteredWaitHandle> waits = new List<RegisteredWaitHandle>();
+    private DateTime lastUsed = DateTime.UtcNow;
+    private DateTime lastBlockedNotice = DateTime.MinValue;
+    private Theme theme;
 
-    internal Tray()
+    private readonly List<ToolStripMenuItem> sizeItems = new List<ToolStripMenuItem>();
+    private readonly List<ToolStripMenuItem> themeItems = new List<ToolStripMenuItem>();
+    private readonly List<ToolStripMenuItem> startupItems = new List<ToolStripMenuItem>();
+    private readonly List<ToolStripMenuItem> tuckItems = new List<ToolStripMenuItem>();
+    private readonly ToolStripMenuItem hideForScreenshotsItem, updateItem;
+
+    internal Tray(StartupMode? startMode, EventWaitHandle showEvent, EventWaitHandle exitEvent)
     {
+        settings = AppSettings.Load();
+        invoker = new Control();
+        invoker.CreateControl(); // also installs the WinForms synchronization context, used by the updater
+
+        keypad = new Keypad(settings);
+        keypad.Used += delegate { lastUsed = DateTime.UtcNow; };
+        keypad.Blocked += delegate { NoticeBlocked(); };
+        keypad.HideRequested += delegate { keypad.Hide(); };
+        keypad.PlaceChanged += delegate { SavePlace(); };
+
         menu = new ContextMenuStrip();
+        menu.Items.Add(new ToolStripMenuItem("Show DictaPad", null, delegate { ShowKeypad(); }) { Font = new Font(menu.Font, FontStyle.Bold) });
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(Choices("Size", Keypad.SizeNames, sizeItems, SetSize));
+        menu.Items.Add(Choices("Theme", Theme.Names, themeItems, SetTheme));
+        menu.Items.Add(Choices("Start with Windows", AutoStart.Names, startupItems, SetStartup));
+        var tuckNames = new List<string>();
+        foreach (int minutes in AppSettings.TuckChoices)
+            tuckNames.Add(minutes == 0 ? "Never" : minutes == 60 ? "After 1 hour" : "After " + minutes + " minutes");
+        menu.Items.Add(Choices("Tuck away when unused", tuckNames.ToArray(), tuckItems, SetTuck));
+        hideForScreenshotsItem = new ToolStripMenuItem("Hide during screenshots", null, delegate { ToggleHideForScreenshots(); });
+        menu.Items.Add(hideForScreenshotsItem);
+        menu.Items.Add(new ToolStripSeparator());
+        var help = new ToolStripMenuItem("Help");
+        updateItem = new ToolStripMenuItem("Check for updates", null, delegate { CheckForUpdates(); });
+        help.DropDownItems.Add(updateItem);
+        help.DropDownItems.Add(new ToolStripMenuItem("Open log", null, delegate { OpenLog(); }));
+        help.DropDownItems.Add(new ToolStripSeparator());
+        help.DropDownItems.Add(new ToolStripMenuItem("About DictaPad", null, delegate { ShowAbout(); }));
+        menu.Items.Add(help);
+        menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Exit", null, delegate { ExitThread(); }));
+        menu.Opening += delegate { RefreshChecks(); };
 
         icon = new NotifyIcon
         {
@@ -21,65 +68,239 @@ internal sealed class Tray : ApplicationContext
             ContextMenuStrip = menu,
             Visible = true
         };
+        icon.MouseClick += (sender, e) => { if (e.Button == MouseButtons.Left) ShowKeypad(); };
+
+        ApplyTheme();
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+        SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+        SystemEvents.SessionSwitch += OnSessionSwitch;
+
+        tuckTimer.Interval = 15000;
+        tuckTimer.Tick += delegate { TuckAway(); };
+        tuckTimer.Start();
+
+        // Another copy signals these: started again (show the keypad), or --exit.
+        Watch(showEvent, ShowKeypad);
+        Watch(exitEvent, ExitThread);
+
+        StartupMode mode = startMode ?? StartupMode.ShowKeypad;
+        if (mode == StartupMode.ShowKeypad)
+            keypad.ShowExpanded();
+        else if (mode == StartupMode.ShowIcon)
+            keypad.ShowCollapsed();
+        Log.Write("Started " + DictaPad.Version + " (" + mode + ", " + (AppSettings.IsPortable ? "portable" : "installed") + ")");
     }
+
+    // ---- Menu ----
+
+    private static ToolStripMenuItem Choices(string title, string[] names, List<ToolStripMenuItem> items, Action<int> choose)
+    {
+        var parent = new ToolStripMenuItem(title);
+        for (int i = 0; i < names.Length; i++)
+        {
+            int index = i;
+            var item = new ToolStripMenuItem(names[i], null, delegate { choose(index); });
+            items.Add(item);
+            parent.DropDownItems.Add(item);
+        }
+        return parent;
+    }
+
+    private void RefreshChecks()
+    {
+        Check(sizeItems, settings.Size);
+        Check(themeItems, settings.Theme);
+        StartupMode startup = StartupMode.Off;
+        try { startup = AutoStart.Current(); }
+        catch (Exception ex) { Log.Write("Could not read Start with Windows: " + ex.Message); }
+        Check(startupItems, (int)startup);
+        Check(tuckItems, Array.IndexOf(AppSettings.TuckChoices, settings.TuckMinutes));
+        hideForScreenshotsItem.Checked = settings.HideForScreenshots;
+    }
+
+    private static void Check(List<ToolStripMenuItem> items, int chosen)
+    {
+        for (int i = 0; i < items.Count; i++)
+            items[i].Checked = i == chosen;
+    }
+
+    private void SetSize(int index)
+    {
+        settings.Size = index;
+        keypad.SetSize(index);
+        SavePlace();
+    }
+
+    private void SetTheme(int choice)
+    {
+        settings.Theme = choice;
+        settings.Save();
+        ApplyTheme();
+    }
+
+    private void SetStartup(int mode)
+    {
+        try
+        {
+            AutoStart.Set((StartupMode)mode);
+        }
+        catch (Exception ex)
+        {
+            Log.Write("Could not change Start with Windows: " + ex.Message);
+            MessageBox.Show("DictaPad could not change Start with Windows.\n\n" + ex.Message, DictaPad.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private void SetTuck(int index)
+    {
+        settings.TuckMinutes = AppSettings.TuckChoices[index];
+        settings.Save();
+        lastUsed = DateTime.UtcNow;
+    }
+
+    private void ToggleHideForScreenshots()
+    {
+        settings.HideForScreenshots = !settings.HideForScreenshots;
+        keypad.HideForScreenshots = settings.HideForScreenshots;
+        settings.Save();
+    }
+
+    private void CheckForUpdates()
+    {
+        updateItem.Enabled = false;
+        Updater.Check(
+            text => { updateItem.Text = text; },
+            () => { updateItem.Text = "Check for updates"; updateItem.Enabled = true; });
+    }
+
+    private void OpenLog()
+    {
+        try
+        {
+            if (!System.IO.File.Exists(Log.Path))
+                Log.Write("Log opened.");
+            System.Diagnostics.Process.Start("notepad.exe", "\"" + Log.Path + "\"");
+        }
+        catch (Exception ex) { Log.Write("Could not open the log: " + ex.Message); }
+    }
+
+    private void ShowAbout()
+    {
+        string text = DictaPad.Name + " " + DictaPad.Version + "\n\n"
+            + "A floating keypad for fixing and sending dictated text with the mouse.\n\n"
+            + (AppSettings.IsPortable ? "Portable copy" : "Installed copy") + "\n"
+            + "MIT licence. " + Updater.ReleasesPage.Replace("/releases", "") + "\n\n"
+            + "Open the project page?";
+        if (MessageBox.Show(text, "About " + DictaPad.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Information, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+            Updater.OpenPage(Updater.ReleasesPage.Replace("/releases", ""));
+    }
+
+    // ---- Keypad ----
+
+    private void ShowKeypad()
+    {
+        lastUsed = DateTime.UtcNow;
+        keypad.ShowExpanded();
+        if (keypad.IsCollapsed)
+            keypad.Expand();
+    }
+
+    // After the chosen time without use the keypad collapses to its icon; after the same time
+    // again it hides in the tray. Keeps a lit keypad from sitting in one place on an OLED screen.
+    private void TuckAway()
+    {
+        if (settings.TuckMinutes == 0 || !keypad.Visible || KeySender.IsHolding)
+            return;
+        double idle = (DateTime.UtcNow - lastUsed).TotalMinutes;
+        if (!keypad.IsCollapsed && idle >= settings.TuckMinutes)
+            keypad.Collapse(true);
+        else if (keypad.IsCollapsed && idle >= 2 * settings.TuckMinutes)
+            keypad.Hide();
+    }
+
+    private void SavePlace()
+    {
+        settings.HasPosition = true;
+        settings.X = keypad.ExpandedLocation.X;
+        settings.Y = keypad.ExpandedLocation.Y;
+        settings.FoldOpen = keypad.FoldOpen;
+        settings.Save();
+    }
+
+    private void NoticeBlocked()
+    {
+        if ((DateTime.UtcNow - lastBlockedNotice).TotalSeconds < 10)
+            return;
+        lastBlockedNotice = DateTime.UtcNow;
+        Log.Write("Keys blocked: the window in front runs as administrator.");
+        icon.ShowBalloonTip(5000, DictaPad.Name,
+            "Windows doesn't let DictaPad press keys in a window that runs as administrator.", ToolTipIcon.Warning);
+    }
+
+    // ---- Theme, displays, locking ----
+
+    private void ApplyTheme()
+    {
+        theme = Theme.Resolve(settings.Theme);
+        keypad.SetTheme(theme);
+        menu.Renderer = new ThemedMenuRenderer(theme);
+    }
+
+    private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        // Light/dark mode and high contrast arrive as General and Accessibility changes.
+        if (e.Category == UserPreferenceCategory.General || e.Category == UserPreferenceCategory.Accessibility
+            || e.Category == UserPreferenceCategory.Color || e.Category == UserPreferenceCategory.VisualStyle)
+            OnUi(ApplyTheme);
+    }
+
+    private void OnDisplaySettingsChanged(object sender, EventArgs e)
+    {
+        OnUi(keypad.KeepOnScreen);
+    }
+
+    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason == SessionSwitchReason.SessionLock || e.Reason == SessionSwitchReason.ConsoleDisconnect)
+            OnUi(keypad.LetGo);
+    }
+
+    private void OnUi(Action action)
+    {
+        if (invoker.IsDisposed)
+            return;
+        if (invoker.InvokeRequired)
+            invoker.BeginInvoke(action);
+        else
+            action();
+    }
+
+    private void Watch(EventWaitHandle signal, Action action)
+    {
+        waits.Add(ThreadPool.RegisterWaitForSingleObject(signal, (state, timedOut) => OnUi(action), null, Timeout.Infinite, false));
+    }
+
+    // ---- Exit ----
 
     protected override void ExitThreadCore()
     {
-        icon.Visible = false; // Otherwise the icon lingers in the tray until the pointer passes over it.
+        foreach (RegisteredWaitHandle wait in waits)
+            wait.Unregister(null);
+        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
+        tuckTimer.Dispose();
+        keypad.LetGo();
+        if (keypad.Visible || keypad.IsCollapsed)
+            SavePlace();
+        keypad.Dispose();
+        icon.Visible = false; // otherwise the icon lingers in the tray until the pointer passes over it
         icon.Icon.Dispose();
         icon.Dispose();
         menu.Dispose();
+        invoker.Dispose();
+        KeySender.ReleaseAll();
+        Log.Write("Exited");
         base.ExitThreadCore();
-    }
-}
-
-// Draws DictaPad's icon: a blue rounded square holding a tiny keypad, the tall key on the left
-// standing for the 🎤 key that spans both rows.
-internal static class IconArt
-{
-    private static readonly Color Blue = Color.FromArgb(30, 111, 217);
-
-    internal static Bitmap Draw(int size)
-    {
-        var bitmap = new Bitmap(size, size);
-        using (Graphics g = Graphics.FromImage(bitmap))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            float s = size / 16f; // Designed on a 16-pixel grid.
-            using (var back = new SolidBrush(Blue))
-                FillRounded(g, back, new RectangleF(0, 0, size, size), 3 * s);
-            using (var key = new SolidBrush(Color.White))
-            {
-                FillRounded(g, key, new RectangleF(2 * s, 3 * s, 3.5f * s, 10 * s), 1 * s); // the tall key
-                for (int row = 0; row < 2; row++)
-                    for (int column = 0; column < 2; column++)
-                        FillRounded(g, key, new RectangleF((6.5f + column * 4f) * s, (3 + row * 5.5f) * s, 3f * s, 4.5f * s), 1 * s);
-            }
-        }
-        return bitmap;
-    }
-
-    internal static Icon Create(int size)
-    {
-        using (Bitmap bitmap = Draw(size))
-        {
-            IntPtr handle = bitmap.GetHicon();
-            try { return (Icon)Icon.FromHandle(handle).Clone(); }
-            finally { Native.DestroyIcon(handle); }
-        }
-    }
-
-    private static void FillRounded(Graphics g, Brush brush, RectangleF r, float radius)
-    {
-        float d = radius * 2;
-        using (var path = new GraphicsPath())
-        {
-            path.AddArc(r.Left, r.Top, d, d, 180, 90);
-            path.AddArc(r.Right - d, r.Top, d, d, 270, 90);
-            path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-            path.AddArc(r.Left, r.Bottom - d, d, d, 90, 90);
-            path.CloseFigure();
-            g.FillPath(brush, path);
-        }
     }
 }
