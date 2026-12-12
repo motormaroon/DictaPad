@@ -18,17 +18,18 @@ internal static class Screenshots
         Directory.CreateDirectory(folder);
         Native.UsePerMonitorDpi();
 
-        Save(folder, "keypad-dark.png", Theme.Dark, false, "↶");
-        Save(folder, "keypad-fold-light.png", Theme.Light, true, null);
+        Save(folder, "keypad-dark.png", Theme.Dark, false, "↶", KeyLayout.TwoRows);
+        Save(folder, "keypad-fold-light.png", Theme.Light, true, null, KeyLayout.TwoRows);
+        Save(folder, "keypad-three-rows-dark.png", Theme.Dark, false, null, KeyLayout.ThreeRows);
         return 0;
     }
 
-    private static void Save(string folder, string name, Theme theme, bool fold, string hover)
+    private static void Save(string folder, string name, Theme theme, bool fold, string hover, KeyLayout layout)
     {
         using (var keypad = new Keypad(new AppSettings()))
         {
             keypad.SetTheme(theme);
-            keypad.SnapshotLayout(Dpi, hover, fold);
+            keypad.SnapshotLayout(Dpi, hover, fold, layout);
             using (var bitmap = new Bitmap(keypad.SnapshotSize.Width, keypad.SnapshotSize.Height))
             {
                 using (Graphics g = Graphics.FromImage(bitmap))

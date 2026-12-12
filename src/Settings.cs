@@ -17,6 +17,7 @@ internal sealed class AppSettings
     internal static readonly int[] TuckChoices = { 5, 10, 15, 30, 60, 0 }; // minutes; 0 = never
 
     internal int Size = 1;                  // index into Keypad.KeyHeights: Small, Medium, Large
+    internal int Layout;                    // index into KeyLayout.All: two rows, three rows
     internal int Theme = global::Theme.DarkChoice;
     internal int TuckMinutes = 10;
     internal bool HideForScreenshots = true;
@@ -35,6 +36,7 @@ internal sealed class AppSettings
     {
         var values = new Dictionary<string, object>();
         values["Size"] = Size;
+        values["Layout"] = Layout;
         values["Theme"] = Theme;
         values["TuckMinutes"] = TuckMinutes;
         values["HideForScreenshots"] = HideForScreenshots ? 1 : 0;
@@ -53,6 +55,7 @@ internal sealed class AppSettings
         var s = new AppSettings();
         int n;
         if (TryInt(values, "Size", out n) && n >= 0 && n <= 2) s.Size = n;
+        if (TryInt(values, "Layout", out n) && n >= 0 && n < KeyLayout.All.Length) s.Layout = n;
         if (TryInt(values, "Theme", out n) && n >= 0 && n <= 2) s.Theme = n;
         if (TryInt(values, "TuckMinutes", out n) && Array.IndexOf(TuckChoices, n) >= 0) s.TuckMinutes = n;
         if (TryInt(values, "HideForScreenshots", out n)) s.HideForScreenshots = n != 0;

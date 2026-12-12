@@ -224,6 +224,7 @@ internal sealed class Tray : ApplicationContext
         settings.X = keypad.ExpandedLocation.X;
         settings.Y = keypad.ExpandedLocation.Y;
         settings.FoldOpen = keypad.FoldOpen;
+        settings.Layout = keypad.LayoutIndex;
         settings.Save();
     }
 

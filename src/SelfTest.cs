@@ -51,8 +51,11 @@ internal static class SelfTest
 
     private static IEnumerable<KeyDef> AllKeys()
     {
-        foreach (KeyDef key in KeyLayout.Main) yield return key;
-        foreach (KeyDef key in KeyLayout.Fold) yield return key;
+        foreach (KeyLayout layout in KeyLayout.All)
+        {
+            foreach (KeyDef key in layout.Main) yield return key;
+            foreach (KeyDef key in layout.Fold) yield return key;
+        }
     }
 
     private static void KeysAreComplete()
@@ -73,38 +76,47 @@ internal static class SelfTest
         int mics = 0;
         foreach (KeyDef key in AllKeys())
             if (key.IsMic) mics++;
-        Expect(mics == 1, "exactly one 🎤 key");
+        Expect(mics == KeyLayout.All.Length, "exactly one 🎤 key in each layout");
+        foreach (KeyLayout layout in KeyLayout.All)
+            Expect(layout.Main.Length + layout.Fold.Length == KeyLayout.TwoRows.Main.Length + KeyLayout.TwoRows.Fold.Length,
+                layout.Name + " has every key");
     }
 
     // Every cell of the two main rows is covered exactly once; the fold-out row has no overlaps.
     private static void LayoutFillsTheGrid()
     {
-        var main = new int[KeyLayout.MainRows, KeyLayout.Columns];
+        foreach (KeyLayout layout in KeyLayout.All)
+            LayoutFillsTheGrid(layout);
+    }
+
+    private static void LayoutFillsTheGrid(KeyLayout layout)
+    {
+        var main = new int[layout.MainRows, layout.Columns];
         bool inside = true;
-        foreach (KeyDef key in KeyLayout.Main)
+        foreach (KeyDef key in layout.Main)
             for (int r = key.Row; r < key.Row + key.RowSpan; r++)
                 for (int c = key.Column; c < key.Column + key.ColumnSpan; c++)
                 {
-                    if (r >= KeyLayout.MainRows || c >= KeyLayout.Columns) { inside = false; continue; }
+                    if (r >= layout.MainRows || c >= layout.Columns) { inside = false; continue; }
                     main[r, c]++;
                 }
         bool exact = true;
         foreach (int count in main)
             exact &= count == 1;
-        Expect(inside, "main keys stay inside the grid");
-        Expect(exact, "main rows covered exactly once, no gaps or overlaps");
+        Expect(inside, layout.Name + ": main keys stay inside the grid");
+        Expect(exact, layout.Name + ": main rows covered exactly once, no gaps or overlaps");
 
-        var fold = new int[KeyLayout.Columns];
+        var fold = new int[layout.Columns];
         bool foldOk = true;
-        foreach (KeyDef key in KeyLayout.Fold)
+        foreach (KeyDef key in layout.Fold)
         {
-            foldOk &= key.Row == 0 && key.RowSpan == 1 && key.Column + key.ColumnSpan <= KeyLayout.Columns;
-            for (int c = key.Column; c < Math.Min(KeyLayout.Columns, key.Column + key.ColumnSpan); c++)
+            foldOk &= key.Row == 0 && key.RowSpan == 1 && key.Column + key.ColumnSpan <= layout.Columns;
+            for (int c = key.Column; c < Math.Min(layout.Columns, key.Column + key.ColumnSpan); c++)
                 fold[c]++;
         }
         foreach (int count in fold)
             foldOk &= count <= 1;
-        Expect(foldOk, "fold-out row is one row, inside the grid, without overlaps");
+        Expect(foldOk, layout.Name + ": fold-out row is one row, inside the grid, without overlaps");
     }
 
     // Every key pressed by a shortcut comes back up, modifiers last, in the same input list.
@@ -159,19 +171,19 @@ internal static class SelfTest
     {
         var original = new AppSettings
         {
-            Size = 2, Theme = Theme.SystemChoice, TuckMinutes = 30, HideForScreenshots = false,
+            Size = 2, Layout = 1, Theme = Theme.SystemChoice, TuckMinutes = 30, HideForScreenshots = false,
             FoldOpen = true, HasPosition = true, X = -1200, Y = 340
         };
         var json = new JavaScriptSerializer();
         AppSettings copy = AppSettings.FromDictionary(
             json.Deserialize<Dictionary<string, object>>(json.Serialize(original.ToDictionary())));
-        Expect(copy.Size == 2 && copy.Theme == Theme.SystemChoice && copy.TuckMinutes == 30 && !copy.HideForScreenshots
+        Expect(copy.Size == 2 && copy.Layout == 1 && copy.Theme == Theme.SystemChoice && copy.TuckMinutes == 30 && !copy.HideForScreenshots
             && copy.FoldOpen && copy.HasPosition && copy.X == -1200 && copy.Y == 340, "settings survive saving and loading");
 
         var bad = new Dictionary<string, object>();
-        bad["Size"] = 9; bad["Theme"] = -1; bad["TuckMinutes"] = 7; bad["X"] = "nonsense";
+        bad["Size"] = 9; bad["Layout"] = 5; bad["Theme"] = -1; bad["TuckMinutes"] = 7; bad["X"] = "nonsense";
         AppSettings defaults = AppSettings.FromDictionary(bad);
-        Expect(defaults.Size == 1 && defaults.Theme == Theme.DarkChoice && defaults.TuckMinutes == 10 && !defaults.HasPosition,
+        Expect(defaults.Size == 1 && defaults.Layout == 0 && defaults.Theme == Theme.DarkChoice && defaults.TuckMinutes == 10 && !defaults.HasPosition,
             "out-of-range settings fall back to defaults");
     }
 

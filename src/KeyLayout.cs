@@ -42,64 +42,101 @@ internal sealed class KeyDef
 
     // ? and ! are full-height glyphs, so in that font they would tower over the rest: they get a smaller size.
     internal bool IsTallPunctuation { get { return Label == "?" || Label == "!"; } }
+
+    // A copy of this key placed at a grid position.
+    internal KeyDef At(int row, int column, int columnSpan, int rowSpan = 1)
+    {
+        var copy = (KeyDef)MemberwiseClone();
+        copy.Row = row;
+        copy.Column = column;
+        copy.ColumnSpan = columnSpan;
+        copy.RowSpan = rowSpan;
+        return copy;
+    }
 }
 
-// Where every key sits. The grid is 23 half-key columns wide; a row is one key tall.
-// Two main rows, and the fold-out row below them when ⋯ is open.
-internal static class KeyLayout
+// Every key, once. The layouts below place copies of these.
+internal static class Keys
 {
-    internal const int Columns = 23;
-    internal const int MainRows = 2;
+    internal static readonly KeyDef Mic = new KeyDef { Label = "🎤", Name = "Dictate (Ctrl+Space)", Kind = KeyKind.Hold, Mods = Mods.Ctrl, Vk = KeySender.VkSpace };
+    internal static readonly KeyDef Period = Char(".");
+    internal static readonly KeyDef Comma = Char(",");
+    internal static readonly KeyDef Question = Char("?");
+    internal static readonly KeyDef Quote = Char("\"");
+    internal static readonly KeyDef Space = new KeyDef { Label = "␣", Name = "Type a space", Kind = KeyKind.Text, Text = " " };
+    internal static readonly KeyDef Undo = Shortcut("↶", "Undo (Ctrl+Z)", KeyKind.Tap, Mods.Ctrl, KeySender.VkZ);
+    internal static readonly KeyDef Redo = Shortcut("↷", "Redo (Ctrl+Y)", KeyKind.Tap, Mods.Ctrl, KeySender.VkY);
+    internal static readonly KeyDef PrintScreen = Shortcut("⎙", "Print Screen", KeyKind.Screenshot, Mods.None, KeySender.VkPrintScreen);
+    internal static readonly KeyDef Backspace = Shortcut("⌫", "Backspace", KeyKind.Repeat, Mods.None, KeySender.VkBackspace);
+    internal static readonly KeyDef DeleteWord = Shortcut("⌫ Word", "Delete word (Ctrl+Backspace)", KeyKind.Repeat, Mods.Ctrl, KeySender.VkBackspace);
+    internal static readonly KeyDef Delete = Shortcut("Del", "Delete", KeyKind.Repeat, Mods.None, KeySender.VkDelete);
+    internal static readonly KeyDef Enter = Shortcut("⏎", "Enter", KeyKind.Tap, Mods.None, KeySender.VkEnter);
+    internal static readonly KeyDef ShiftEnter = Shortcut("⇧ ⏎", "Shift+Enter", KeyKind.Tap, Mods.Shift, KeySender.VkEnter);
+    internal static readonly KeyDef CtrlEnter = Shortcut("Ctrl ⏎", "Ctrl+Enter", KeyKind.Tap, Mods.Ctrl, KeySender.VkEnter);
+    internal static readonly KeyDef More = new KeyDef { Label = "⋯", Name = "More keys", Kind = KeyKind.Fold };
+    internal static readonly KeyDef ZoomOut = Shortcut("⊖", "Zoom out (Ctrl+Numpad −)", KeyKind.Tap, Mods.Ctrl, KeySender.VkSubtract);
+    internal static readonly KeyDef ZoomIn = Shortcut("⊕", "Zoom in (Ctrl+Numpad +)", KeyKind.Tap, Mods.Ctrl, KeySender.VkAdd);
+    internal static readonly KeyDef ZoomReset = Shortcut("100%", "Reset zoom (Ctrl+0)", KeyKind.Tap, Mods.Ctrl, KeySender.VkZero);
+    internal static readonly KeyDef Exclamation = Char("!");
+    internal static readonly KeyDef Colon = Char(":");
+    internal static readonly KeyDef Apostrophe = Char("'");
 
-    internal static readonly KeyDef[] Main =
+    private static KeyDef Char(string text)
     {
-        Hold("🎤", "Dictate (Ctrl+Space)", Mods.Ctrl, KeySender.VkSpace, 0, 0, 2, 3),
-        Text(".", ".", 0, 3, 2),
-        Text(",", ",", 0, 5, 2),
-        Text("?", "?", 0, 7, 2),
-        Text("\"", "\"", 0, 9, 2),
-        Text("␣", " ", 0, 11, 3),
-        Tap("↶", "Undo (Ctrl+Z)", Mods.Ctrl, KeySender.VkZ, 0, 14, 3),
-        Tap("↷", "Redo (Ctrl+Y)", Mods.Ctrl, KeySender.VkY, 0, 17, 3),
-        new KeyDef { Label = "⎙", Name = "Print Screen", Kind = KeyKind.Screenshot, Vk = KeySender.VkPrintScreen, Row = 0, Column = 20, ColumnSpan = 3 },
+        return new KeyDef { Label = text, Name = "Type " + text, Kind = KeyKind.Text, Text = text };
+    }
 
-        Repeat("⌫", "Backspace", Mods.None, KeySender.VkBackspace, 1, 3, 2),
-        Repeat("⌫ Word", "Delete word (Ctrl+Backspace)", Mods.Ctrl, KeySender.VkBackspace, 1, 5, 3),
-        Repeat("Del", "Delete", Mods.None, KeySender.VkDelete, 1, 8, 3),
-        Tap("⏎", "Enter", Mods.None, KeySender.VkEnter, 1, 11, 4),
-        Tap("⇧ ⏎", "Shift+Enter", Mods.Shift, KeySender.VkEnter, 1, 15, 3),
-        Tap("Ctrl ⏎", "Ctrl+Enter", Mods.Ctrl, KeySender.VkEnter, 1, 18, 3),
-        new KeyDef { Label = "⋯", Name = "More keys", Kind = KeyKind.Fold, Row = 1, Column = 21, ColumnSpan = 2 },
+    private static KeyDef Shortcut(string label, string name, KeyKind kind, Mods mods, ushort vk)
+    {
+        return new KeyDef { Label = label, Name = name, Kind = kind, Mods = mods, Vk = vk };
+    }
+}
+
+// Where every key sits. A grid column is half a key wide; a row is one key tall. The fold-out row
+// (Fold, Row 0) goes below the main rows when ⋯ is open.
+internal sealed class KeyLayout
+{
+    internal string Name;
+    internal int Columns, MainRows;
+    internal KeyDef[] Main, Fold;
+
+    // Wide and low: two rows, 23 half-keys across.
+    internal static readonly KeyLayout TwoRows = new KeyLayout
+    {
+        Name = "Two rows", Columns = 23, MainRows = 2,
+        Main = new[]
+        {
+            Keys.Mic.At(0, 0, 3, 2),
+            Keys.Period.At(0, 3, 2), Keys.Comma.At(0, 5, 2), Keys.Question.At(0, 7, 2), Keys.Quote.At(0, 9, 2),
+            Keys.Space.At(0, 11, 3), Keys.Undo.At(0, 14, 3), Keys.Redo.At(0, 17, 3), Keys.PrintScreen.At(0, 20, 3),
+            Keys.Backspace.At(1, 3, 2), Keys.DeleteWord.At(1, 5, 3), Keys.Delete.At(1, 8, 3),
+            Keys.Enter.At(1, 11, 4), Keys.ShiftEnter.At(1, 15, 3), Keys.CtrlEnter.At(1, 18, 3), Keys.More.At(1, 21, 2),
+        },
+        Fold = new[]
+        {
+            Keys.ZoomOut.At(0, 0, 4), Keys.ZoomIn.At(0, 4, 4), Keys.ZoomReset.At(0, 8, 4),
+            Keys.Exclamation.At(0, 12, 2), Keys.Colon.At(0, 14, 2), Keys.Apostrophe.At(0, 16, 2),
+        },
     };
 
-    // The fold-out row; Row 0 here means the first row below the main rows.
-    internal static readonly KeyDef[] Fold =
+    // Narrower and taller: three rows, 17 half-keys across. Typing keys, then fixing, then sending.
+    internal static readonly KeyLayout ThreeRows = new KeyLayout
     {
-        Tap("⊖", "Zoom out (Ctrl+Numpad −)", Mods.Ctrl, KeySender.VkSubtract, 0, 0, 4),
-        Tap("⊕", "Zoom in (Ctrl+Numpad +)", Mods.Ctrl, KeySender.VkAdd, 0, 4, 4),
-        Tap("100%", "Reset zoom (Ctrl+0)", Mods.Ctrl, KeySender.VkZero, 0, 8, 4),
-        Text("!", "!", 0, 12, 2),
-        Text(":", ":", 0, 14, 2),
-        Text("'", "'", 0, 16, 2),
+        Name = "Three rows", Columns = 17, MainRows = 3,
+        Main = new[]
+        {
+            Keys.Mic.At(0, 0, 3, 3),
+            Keys.Period.At(0, 3, 2), Keys.Comma.At(0, 5, 2), Keys.Question.At(0, 7, 2), Keys.Quote.At(0, 9, 2),
+            Keys.Space.At(0, 11, 3), Keys.PrintScreen.At(0, 14, 3),
+            Keys.Undo.At(1, 3, 3), Keys.Redo.At(1, 6, 3), Keys.Backspace.At(1, 9, 2), Keys.DeleteWord.At(1, 11, 3), Keys.Delete.At(1, 14, 3),
+            Keys.Enter.At(2, 3, 5), Keys.ShiftEnter.At(2, 8, 3), Keys.CtrlEnter.At(2, 11, 4), Keys.More.At(2, 15, 2),
+        },
+        Fold = new[]
+        {
+            Keys.ZoomOut.At(0, 0, 3), Keys.ZoomIn.At(0, 3, 3), Keys.ZoomReset.At(0, 6, 3),
+            Keys.Exclamation.At(0, 9, 2), Keys.Colon.At(0, 11, 2), Keys.Apostrophe.At(0, 13, 2),
+        },
     };
 
-    private static KeyDef Tap(string label, string name, Mods mods, ushort vk, int row, int column, int span)
-    {
-        return new KeyDef { Label = label, Name = name, Kind = KeyKind.Tap, Mods = mods, Vk = vk, Row = row, Column = column, ColumnSpan = span };
-    }
-
-    private static KeyDef Repeat(string label, string name, Mods mods, ushort vk, int row, int column, int span)
-    {
-        return new KeyDef { Label = label, Name = name, Kind = KeyKind.Repeat, Mods = mods, Vk = vk, Row = row, Column = column, ColumnSpan = span };
-    }
-
-    private static KeyDef Text(string label, string text, int row, int column, int span)
-    {
-        return new KeyDef { Label = label, Name = "Type " + (text == " " ? "a space" : text), Kind = KeyKind.Text, Text = text, Row = row, Column = column, ColumnSpan = span };
-    }
-
-    private static KeyDef Hold(string label, string name, Mods mods, ushort vk, int row, int column, int rowSpan, int span)
-    {
-        return new KeyDef { Label = label, Name = name, Kind = KeyKind.Hold, Mods = mods, Vk = vk, Row = row, Column = column, RowSpan = rowSpan, ColumnSpan = span };
-    }
+    internal static readonly KeyLayout[] All = { TwoRows, ThreeRows };
 }

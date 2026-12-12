@@ -40,6 +40,12 @@ Keys show a symbol wherever its meaning is obvious, and words only where it isn'
 
 Click a key to use it; to cancel a click, move off the key before letting go. The 🎤 and delete keys act as soon as you press them, like real keys.
 
+## Two rows or three
+
+The keypad comes in two shapes: **two rows** (wide and low) or **three rows** (narrower and taller, with typing keys on top, fixing keys in the middle and the Enter keys at the bottom). Switch between them with the small grid button in the top strip, beside the collapse and close buttons. The right edge stays where it is, and DictaPad remembers your choice.
+
+![DictaPad's three-row layout in Dark: the microphone key on the left spanning all three rows; punctuation, space and camera on top; undo, redo and the delete keys in the middle; the Enter keys and the more-keys button at the bottom](docs/keypad-three-rows-dark.png)
+
 ## Moving it and putting it away
 
 - **Drag** the keypad by its top strip (the `⠿` dots on the left). It remembers where you leave it.

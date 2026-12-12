@@ -23,10 +23,11 @@ internal sealed class Keypad : Form
         internal Rectangle Bounds;
     }
 
-    private enum StripButton { None, Collapse, Close }
+    private enum StripButton { None, Layout, Collapse, Close }
 
     private Theme theme = Theme.Dark;
     private int sizeIndex = 1;
+    private KeyLayout layout = KeyLayout.TwoRows;
     private bool foldOpen, collapsed, anchorRight;
     private Point expandedLocation;
     private int dpi = 96;
@@ -35,7 +36,7 @@ internal sealed class Keypad : Form
     private int unit, pad, gap, stripHeight, radius;
     private Size expandedSize, collapsedSize;
     private readonly List<Cell> cells = new List<Cell>();
-    private Rectangle gripRect, collapseRect, closeRect;
+    private Rectangle gripRect, layoutRect, collapseRect, closeRect;
     private Font wordFont, bigFont, punctuationFont, tallPunctuationFont;
 
     // Pointer state.
@@ -60,6 +61,7 @@ internal sealed class Keypad : Form
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
 
         sizeIndex = settings.Size;
+        layout = KeyLayout.All[settings.Layout];
         foldOpen = settings.FoldOpen;
         HideForScreenshots = settings.HideForScreenshots;
         repeatTimer.Tick += OnRepeat;
@@ -74,6 +76,7 @@ internal sealed class Keypad : Form
 
     internal bool IsCollapsed { get { return collapsed; } }
     internal bool FoldOpen { get { return foldOpen; } }
+    internal int LayoutIndex { get { return Array.IndexOf(KeyLayout.All, layout); } }
     internal Point ExpandedLocation { get { return expandedLocation; } }
 
     // ---- Window behaviour ----
@@ -244,20 +247,21 @@ internal sealed class Keypad : Form
         radius = Scale(5);
         stripHeight = Scale(keyHeight * 0.42);
 
-        int rows = KeyLayout.MainRows + (foldOpen ? 1 : 0);
-        expandedSize = new Size(2 * pad + KeyLayout.Columns * unit, 2 * pad + stripHeight + rows * 2 * unit);
+        int rows = layout.MainRows + (foldOpen ? 1 : 0);
+        expandedSize = new Size(2 * pad + layout.Columns * unit, 2 * pad + stripHeight + rows * 2 * unit);
         collapsedSize = new Size(Scale(keyHeight), Scale(keyHeight));
 
         cells.Clear();
-        foreach (KeyDef key in KeyLayout.Main)
+        foreach (KeyDef key in layout.Main)
             cells.Add(MakeCell(key, key.Row));
         if (foldOpen)
-            foreach (KeyDef key in KeyLayout.Fold)
-                cells.Add(MakeCell(key, KeyLayout.MainRows + key.Row));
+            foreach (KeyDef key in layout.Fold)
+                cells.Add(MakeCell(key, layout.MainRows + key.Row));
 
         int button = (int)(stripHeight * 1.35);
         closeRect = new Rectangle(expandedSize.Width - pad - button, pad, button, stripHeight - gap / 2);
         collapseRect = new Rectangle(closeRect.Left - button, pad, button, closeRect.Height);
+        layoutRect = new Rectangle(collapseRect.Left - button, pad, button, closeRect.Height);
         gripRect = new Rectangle(pad, pad, button, closeRect.Height);
 
         DisposeFonts();
@@ -387,6 +391,7 @@ internal sealed class Keypad : Form
                     g.FillEllipse(brush, left + column * step, top + row * step, dot, dot);
         }
 
+        PaintStripButton(g, layoutRect, StripButton.Layout);
         PaintStripButton(g, collapseRect, StripButton.Collapse);
         PaintStripButton(g, closeRect, StripButton.Close);
     }
@@ -411,7 +416,20 @@ internal sealed class Keypad : Form
         }
         float cx = r.Left + r.Width / 2f, cy = r.Top + r.Height / 2f;
         float half = r.Height * 0.22f;
-        if (which == StripButton.Close)
+        if (which == StripButton.Layout)
+        {
+            // The layout it switches to, as a little grid of keys: three rows by two (taller and
+            // narrower), or two rows by three (wider and lower).
+            bool toThree = layout == KeyLayout.TwoRows;
+            int rows = toThree ? 3 : 2, columns = toThree ? 2 : 3;
+            float cell = r.Height * 0.62f / 3f, step = cell * 1.35f;
+            float left = cx - (columns * step - (step - cell)) / 2f, top = cy - (rows * step - (step - cell)) / 2f;
+            using (var brush = new SolidBrush(fore))
+                for (int row = 0; row < rows; row++)
+                    for (int column = 0; column < columns; column++)
+                        g.FillRectangle(brush, left + column * step, top + row * step, cell, cell);
+        }
+        else if (which == StripButton.Close)
         {
             using (var pen = new Pen(fore, Math.Max(1.5f, r.Height / 11f)))
             {
@@ -684,6 +702,7 @@ internal sealed class Keypad : Form
         if (collapsed)
             return StripButton.None;
         if (closeRect.Contains(p)) return StripButton.Close;
+        if (layoutRect.Contains(p)) return StripButton.Layout;
         if (collapseRect.Contains(p)) return StripButton.Collapse;
         return StripButton.None;
     }
@@ -831,7 +850,9 @@ internal sealed class Keypad : Form
             Capture = false;
             if (StripAt(e.Location) == which)
             {
-                if (which == StripButton.Collapse)
+                if (which == StripButton.Layout)
+                    SwitchLayout();
+                else if (which == StripButton.Collapse)
                     Collapse(true);
                 else
                     Raise(HideRequested);
@@ -860,6 +881,17 @@ internal sealed class Keypad : Form
         base.OnMouseCaptureChanged(e);
         if (!Capture && (pressed != null || dragging || stripPressed != StripButton.None))
             LetGo();
+    }
+
+    // Two rows ⇄ three rows. The right edge stays put, so the button stays under the pointer.
+    private void SwitchLayout()
+    {
+        int right = expandedLocation.X + expandedSize.Width;
+        layout = layout == KeyLayout.TwoRows ? KeyLayout.ThreeRows : KeyLayout.TwoRows;
+        Relayout(false);
+        expandedLocation = new Point(right - expandedSize.Width, expandedLocation.Y);
+        ApplyBounds();
+        Raise(PlaceChanged);
     }
 
     private void FinishMove()
@@ -923,9 +955,10 @@ internal sealed class Keypad : Form
 
     // ---- For the README screenshots ----
 
-    internal void SnapshotLayout(int snapshotDpi, string hoverLabel, bool fold)
+    internal void SnapshotLayout(int snapshotDpi, string hoverLabel, bool fold, KeyLayout snapshotLayout)
     {
         dpi = snapshotDpi;
+        layout = snapshotLayout;
         foldOpen = fold;
         collapsed = false;
         Relayout(false);
