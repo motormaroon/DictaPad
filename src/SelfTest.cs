@@ -164,6 +164,7 @@ internal static class SelfTest
             Expect(Theme.Contrast(t.PressedText, t.Pressed) >= 7, name + ": pressed key text 7:1");
             Expect(Theme.Contrast(t.AccentText, t.Accent) >= 7, name + ": highlighted key text 7:1");
             Expect(Theme.Contrast(t.StripText, t.Back) >= 7, name + ": top strip marks 7:1");
+            Expect(Theme.Contrast(t.Link, t.Key) >= 7, name + ": About link 7:1");
         }
     }
 

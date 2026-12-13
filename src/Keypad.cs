@@ -23,7 +23,7 @@ internal sealed class Keypad : Form
         internal Rectangle Bounds;
     }
 
-    private enum StripButton { None, Layout, Collapse, Close }
+    private enum StripButton { None, Size, Layout, Collapse, Close }
 
     private Theme theme = Theme.Dark;
     private int sizeIndex = 1;
@@ -36,7 +36,7 @@ internal sealed class Keypad : Form
     private int unit, pad, gap, stripHeight, radius;
     private Size expandedSize, collapsedSize;
     private readonly List<Cell> cells = new List<Cell>();
-    private Rectangle gripRect, layoutRect, collapseRect, closeRect;
+    private Rectangle gripRect, sizeRect, layoutRect, collapseRect, closeRect;
     private Font wordFont, bigFont, punctuationFont, tallPunctuationFont;
 
     // Pointer state.
@@ -77,6 +77,7 @@ internal sealed class Keypad : Form
     internal bool IsCollapsed { get { return collapsed; } }
     internal bool FoldOpen { get { return foldOpen; } }
     internal int LayoutIndex { get { return Array.IndexOf(KeyLayout.All, layout); } }
+    internal int SizeIndex { get { return sizeIndex; } }
     internal Point ExpandedLocation { get { return expandedLocation; } }
 
     // ---- Window behaviour ----
@@ -262,6 +263,7 @@ internal sealed class Keypad : Form
         closeRect = new Rectangle(expandedSize.Width - pad - button, pad, button, stripHeight - gap / 2);
         collapseRect = new Rectangle(closeRect.Left - button, pad, button, closeRect.Height);
         layoutRect = new Rectangle(collapseRect.Left - button, pad, button, closeRect.Height);
+        sizeRect = new Rectangle(layoutRect.Left - button, pad, button, closeRect.Height);
         gripRect = new Rectangle(pad, pad, button, closeRect.Height);
 
         DisposeFonts();
@@ -391,6 +393,7 @@ internal sealed class Keypad : Form
                     g.FillEllipse(brush, left + column * step, top + row * step, dot, dot);
         }
 
+        PaintStripButton(g, sizeRect, StripButton.Size);
         PaintStripButton(g, layoutRect, StripButton.Layout);
         PaintStripButton(g, collapseRect, StripButton.Collapse);
         PaintStripButton(g, closeRect, StripButton.Close);
@@ -416,7 +419,26 @@ internal sealed class Keypad : Form
         }
         float cx = r.Left + r.Width / 2f, cy = r.Top + r.Height / 2f;
         float half = r.Height * 0.22f;
-        if (which == StripButton.Layout)
+        if (which == StripButton.Size)
+        {
+            // Small, medium and large squares standing on one line; the current size is filled.
+            float unitSide = r.Height * 0.62f / 3f, line = Math.Max(1f, r.Height / 16f), gapX = unitSide * 0.55f;
+            float[] sides = { unitSide * 1.1f, unitSide * 1.7f, unitSide * 2.4f };
+            float width = sides[0] + sides[1] + sides[2] + 2 * gapX;
+            float x = cx - width / 2f, bottom = cy + sides[2] / 2f;
+            using (var brush = new SolidBrush(fore))
+            using (var pen = new Pen(fore, line))
+                for (int i = 0; i < sides.Length; i++)
+                {
+                    var square = new RectangleF(x, bottom - sides[i], sides[i], sides[i]);
+                    if (i == sizeIndex)
+                        g.FillRectangle(brush, square);
+                    else
+                        g.DrawRectangle(pen, square.X + line / 2f, square.Y + line / 2f, square.Width - line, square.Height - line);
+                    x += sides[i] + gapX;
+                }
+        }
+        else if (which == StripButton.Layout)
         {
             // The layout it switches to, as a little grid of keys: three rows by two (taller and
             // narrower), or two rows by three (wider and lower).
@@ -703,6 +725,7 @@ internal sealed class Keypad : Form
             return StripButton.None;
         if (closeRect.Contains(p)) return StripButton.Close;
         if (layoutRect.Contains(p)) return StripButton.Layout;
+        if (sizeRect.Contains(p)) return StripButton.Size;
         if (collapseRect.Contains(p)) return StripButton.Collapse;
         return StripButton.None;
     }
@@ -850,7 +873,9 @@ internal sealed class Keypad : Form
             Capture = false;
             if (StripAt(e.Location) == which)
             {
-                if (which == StripButton.Layout)
+                if (which == StripButton.Size)
+                    CycleSize();
+                else if (which == StripButton.Layout)
                     SwitchLayout();
                 else if (which == StripButton.Collapse)
                     Collapse(true);
@@ -888,6 +913,17 @@ internal sealed class Keypad : Form
     {
         int right = expandedLocation.X + expandedSize.Width;
         layout = layout == KeyLayout.TwoRows ? KeyLayout.ThreeRows : KeyLayout.TwoRows;
+        Relayout(false);
+        expandedLocation = new Point(right - expandedSize.Width, expandedLocation.Y);
+        ApplyBounds();
+        Raise(PlaceChanged);
+    }
+
+    // Small → Medium → Large → Small. The top-right corner stays put, so the button stays near the pointer.
+    private void CycleSize()
+    {
+        int right = expandedLocation.X + expandedSize.Width;
+        sizeIndex = (sizeIndex + 1) % KeyHeights.Length;
         Relayout(false);
         expandedLocation = new Point(right - expandedSize.Width, expandedLocation.Y);
         ApplyBounds();

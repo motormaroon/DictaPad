@@ -18,6 +18,7 @@ internal sealed class Theme
     internal Color Pressed, PressedText;    // while clicked
     internal Color Accent, AccentText;      // 🎤 held, fold-out row open
     internal Color Line;                    // key and window outlines
+    internal Color Link;                    // links in the About window, on the Key colour
     internal Color MenuDisabledText;
 
     internal static readonly Theme Dark = new Theme
@@ -30,6 +31,7 @@ internal sealed class Theme
         Pressed = Color.FromArgb(0, 84, 166), PressedText = Color.White,
         Accent = Color.FromArgb(255, 181, 71), AccentText = Color.Black,
         Line = Color.FromArgb(95, 95, 95),
+        Link = Color.FromArgb(130, 190, 255),
         MenuDisabledText = Color.FromArgb(150, 150, 150),
     };
 
@@ -43,6 +45,7 @@ internal sealed class Theme
         Pressed = Color.FromArgb(0, 84, 166), PressedText = Color.White,
         Accent = Color.FromArgb(255, 181, 71), AccentText = Color.Black,
         Line = Color.FromArgb(150, 150, 150),
+        Link = Color.FromArgb(0, 84, 166),
         MenuDisabledText = Color.FromArgb(110, 110, 110),
     };
 
@@ -57,6 +60,7 @@ internal sealed class Theme
             Pressed = SystemColors.Highlight, PressedText = SystemColors.HighlightText,
             Accent = SystemColors.Highlight, AccentText = SystemColors.HighlightText,
             Line = SystemColors.WindowText,
+            Link = SystemColors.HotTrack,
             MenuDisabledText = SystemColors.GrayText,
         };
     }

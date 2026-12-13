@@ -18,6 +18,7 @@ internal sealed class Tray : ApplicationContext
     private DateTime lastUsed = DateTime.UtcNow;
     private DateTime lastBlockedNotice = DateTime.MinValue;
     private Theme theme;
+    private AboutWindow about;
 
     private readonly List<ToolStripMenuItem> sizeItems = new List<ToolStripMenuItem>();
     private readonly List<ToolStripMenuItem> themeItems = new List<ToolStripMenuItem>();
@@ -184,15 +185,16 @@ internal sealed class Tray : ApplicationContext
         catch (Exception ex) { Log.Write("Could not open the log: " + ex.Message); }
     }
 
+    // One About window at a time; asking again brings the open one forward.
     private void ShowAbout()
     {
-        string text = DictaPad.Name + " " + DictaPad.Version + "\n\n"
-            + "A floating keypad for fixing and sending dictated text with the mouse.\n\n"
-            + (AppSettings.IsPortable ? "Portable copy" : "Installed copy") + "\n"
-            + "MIT licence. " + Updater.ReleasesPage.Replace("/releases", "") + "\n\n"
-            + "Open the project page?";
-        if (MessageBox.Show(text, "About " + DictaPad.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Information, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
-            Updater.OpenPage(Updater.ReleasesPage.Replace("/releases", ""));
+        if (about == null || about.IsDisposed)
+        {
+            about = new AboutWindow(theme);
+            about.FormClosed += delegate { about.Dispose(); about = null; };
+        }
+        about.Show();
+        about.Activate();
     }
 
     // ---- Keypad ----
@@ -225,6 +227,7 @@ internal sealed class Tray : ApplicationContext
         settings.Y = keypad.ExpandedLocation.Y;
         settings.FoldOpen = keypad.FoldOpen;
         settings.Layout = keypad.LayoutIndex;
+        settings.Size = keypad.SizeIndex;
         settings.Save();
     }
 
@@ -245,6 +248,8 @@ internal sealed class Tray : ApplicationContext
         theme = Theme.Resolve(settings.Theme);
         keypad.SetTheme(theme);
         menu.Renderer = new ThemedMenuRenderer(theme);
+        if (about != null)
+            about.SetTheme(theme);
     }
 
     private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)

@@ -17,7 +17,8 @@ using System.Windows.Forms;
 internal static class Updater
 {
     internal const string Repository = "motormaroon/DictaPad";
-    internal const string ReleasesPage = "https://github.com/" + Repository + "/releases";
+    internal const string ProjectPage = "https://github.com/" + Repository;
+    internal const string ReleasesPage = ProjectPage + "/releases";
 
     internal sealed class Release
     {

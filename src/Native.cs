@@ -67,6 +67,16 @@ internal static class Native
         catch (DllNotFoundException) { }
     }
 
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+
+    // Makes Windows redraw a window's frame, e.g. after its title bar changed between dark and light.
+    internal static void RedrawFrame(IntPtr window)
+    {
+        const uint NoSize = 0x1, NoMove = 0x2, NoZOrder = 0x4, NoActivate = 0x10, FrameChanged = 0x20;
+        SetWindowPos(window, IntPtr.Zero, 0, 0, 0, 0, NoSize | NoMove | NoZOrder | NoActivate | FrameChanged);
+    }
+
     // ---- Elevation ----
     // Windows does not let a normal app send keys to a window that runs as administrator.
 
