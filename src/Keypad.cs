@@ -246,7 +246,8 @@ internal sealed class Keypad : Form
         pad = Scale(4);
         gap = Math.Max(1, Scale(3));
         radius = Scale(5);
-        stripHeight = Scale(keyHeight * 0.42);
+        // The strip's buttons are real targets: at least 26 pixels tall at 100% scaling, growing with the keys.
+        stripHeight = Scale(Math.Max(26, keyHeight * 0.62));
 
         int rows = layout.MainRows + (foldOpen ? 1 : 0);
         expandedSize = new Size(2 * pad + layout.Columns * unit, 2 * pad + stripHeight + rows * 2 * unit);
@@ -259,11 +260,12 @@ internal sealed class Keypad : Form
             foreach (KeyDef key in layout.Fold)
                 cells.Add(MakeCell(key, layout.MainRows + key.Row));
 
-        int button = (int)(stripHeight * 1.35);
-        closeRect = new Rectangle(expandedSize.Width - pad - button, pad, button, stripHeight - gap / 2);
-        collapseRect = new Rectangle(closeRect.Left - button, pad, button, closeRect.Height);
-        layoutRect = new Rectangle(collapseRect.Left - button, pad, button, closeRect.Height);
-        sizeRect = new Rectangle(layoutRect.Left - button, pad, button, closeRect.Height);
+        int button = (int)(stripHeight * 1.3), spacing = Math.Max(1, Scale(2));
+        closeRect = new Rectangle(expandedSize.Width - pad - button, pad, button, stripHeight - gap);
+        collapseRect = new Rectangle(closeRect.Left - spacing - button, pad, button, closeRect.Height);
+        layoutRect = new Rectangle(collapseRect.Left - spacing - button, pad, button, closeRect.Height);
+        int wide = (int)(stripHeight * 1.7); // three squares side by side need more room
+        sizeRect = new Rectangle(layoutRect.Left - spacing - wide, pad, wide, closeRect.Height);
         gripRect = new Rectangle(pad, pad, button, closeRect.Height);
 
         DisposeFonts();
@@ -384,7 +386,7 @@ internal sealed class Keypad : Form
         // Grip: two rows of three dots.
         using (var brush = new SolidBrush(theme.StripText))
         {
-            float dot = Math.Max(2f, Scale(2.6));
+            float dot = Math.Max(2f, gripRect.Height * 0.13f);
             float step = dot * 2f;
             float left = gripRect.Left + (gripRect.Width - 3 * step + dot) / 2f;
             float top = gripRect.Top + (gripRect.Height - step - dot) / 2f;
@@ -418,11 +420,11 @@ internal sealed class Keypad : Form
                 FillRounded(g, brush, r, radius);
         }
         float cx = r.Left + r.Width / 2f, cy = r.Top + r.Height / 2f;
-        float half = r.Height * 0.22f;
+        float half = r.Height * 0.21f;
         if (which == StripButton.Size)
         {
             // Small, medium and large squares standing on one line; the current size is filled.
-            float unitSide = r.Height * 0.62f / 3f, line = Math.Max(1f, r.Height / 16f), gapX = unitSide * 0.55f;
+            float unitSide = r.Height * 0.21f, line = Math.Max(1f, r.Height / 16f), gapX = unitSide * 0.55f;
             float[] sides = { unitSide * 1.1f, unitSide * 1.7f, unitSide * 2.4f };
             float width = sides[0] + sides[1] + sides[2] + 2 * gapX;
             float x = cx - width / 2f, bottom = cy + sides[2] / 2f;
@@ -444,7 +446,7 @@ internal sealed class Keypad : Form
             // narrower), or two rows by three (wider and lower).
             bool toThree = layout == KeyLayout.TwoRows;
             int rows = toThree ? 3 : 2, columns = toThree ? 2 : 3;
-            float cell = r.Height * 0.62f / 3f, step = cell * 1.35f;
+            float cell = r.Height * 0.19f, step = cell * 1.4f;
             float left = cx - (columns * step - (step - cell)) / 2f, top = cy - (rows * step - (step - cell)) / 2f;
             using (var brush = new SolidBrush(fore))
                 for (int row = 0; row < rows; row++)
