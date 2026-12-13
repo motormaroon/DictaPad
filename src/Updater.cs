@@ -41,15 +41,15 @@ internal static class Updater
                 {
                     Exception error = task.Exception.GetBaseException();
                     Log.Write("Update check failed: " + error.Message);
-                    Show("DictaPad could not check for updates.\n\n" + error.Message, MessageBoxIcon.Warning);
+                    Show("DictaPad could not check for updates.\n\n" + error.Message, MessageWindow.Kind.Warning);
                 }
                 else if (task.Result == null)
                 {
-                    Show("No DictaPad releases have been published yet.", MessageBoxIcon.Information);
+                    Show("No DictaPad releases have been published yet.", MessageWindow.Kind.Information);
                 }
                 else if (task.Result.Version <= new Version(DictaPad.Version))
                 {
-                    Show("DictaPad " + DictaPad.Version + " is the latest version.", MessageBoxIcon.Information);
+                    Show("DictaPad " + DictaPad.Version + " is the latest version.", MessageWindow.Kind.Information);
                 }
                 else
                 {
@@ -69,12 +69,12 @@ internal static class Updater
     {
         if (AppSettings.IsPortable || release.SetupUrl == null || release.SumsUrl == null)
         {
-            if (Ask("DictaPad " + release.Version + " is available (you have " + DictaPad.Version + ").\n\nOpen the release page to download it?"))
+            if (MessageWindow.Ask("DictaPad " + release.Version + " is available (you have " + DictaPad.Version + ").\n\nOpen the release page to download it?", "Open page", "Not now"))
                 OpenPage(release.Page);
             done();
             return;
         }
-        if (!Ask("DictaPad " + release.Version + " is available (you have " + DictaPad.Version + ").\n\nDownload and install it now? DictaPad will close and start again."))
+        if (!MessageWindow.Ask("DictaPad " + release.Version + " is available (you have " + DictaPad.Version + ").\n\nDownload and install it now? DictaPad will close and start again.", "Install", "Not now"))
         {
             done();
             return;
@@ -89,7 +89,7 @@ internal static class Updater
             {
                 Exception error = task.Exception.GetBaseException();
                 Log.Write("Update download failed: " + error.Message);
-                Show("The update could not be installed.\n\n" + error.Message, MessageBoxIcon.Warning);
+                Show("The update could not be installed.\n\n" + error.Message, MessageWindow.Kind.Warning);
                 return;
             }
             Log.Write("Running " + task.Result);
@@ -209,13 +209,8 @@ internal static class Updater
         catch (Exception ex) { Log.Write("Could not open " + url + ": " + ex.Message); }
     }
 
-    private static void Show(string text, MessageBoxIcon icon)
+    private static void Show(string text, MessageWindow.Kind kind)
     {
-        MessageBox.Show(text, DictaPad.Name, MessageBoxButtons.OK, icon);
-    }
-
-    private static bool Ask(string text)
-    {
-        return MessageBox.Show(text, DictaPad.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1) == DialogResult.Yes;
+        MessageWindow.Inform(text, kind);
     }
 }

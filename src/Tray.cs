@@ -148,7 +148,7 @@ internal sealed class Tray : ApplicationContext
         catch (Exception ex)
         {
             Log.Write("Could not change Start with Windows: " + ex.Message);
-            MessageBox.Show("DictaPad could not change Start with Windows.\n\n" + ex.Message, DictaPad.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageWindow.Inform("DictaPad could not change Start with Windows.\n\n" + ex.Message, MessageWindow.Kind.Warning);
         }
     }
 
@@ -190,7 +190,7 @@ internal sealed class Tray : ApplicationContext
     {
         if (about == null || about.IsDisposed)
         {
-            about = new AboutWindow(theme);
+            about = new AboutWindow();
             about.FormClosed += delegate { about.Dispose(); about = null; };
         }
         about.Show();
@@ -258,10 +258,9 @@ internal sealed class Tray : ApplicationContext
     private void ApplyTheme()
     {
         theme = Theme.Resolve(settings.Theme);
+        Theme.Current = theme;
         keypad.SetTheme(theme);
         menu.Renderer = new ThemedMenuRenderer(theme);
-        if (about != null)
-            about.SetTheme(theme);
     }
 
     private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)

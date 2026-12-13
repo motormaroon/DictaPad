@@ -65,6 +65,20 @@ internal sealed class Theme
         };
     }
 
+    // The theme in use. Windows that aren't the keypad (About, messages) follow it, and change with it.
+    private static Theme current = Dark;
+    internal static event EventHandler CurrentChanged;
+    internal static Theme Current
+    {
+        get { return current; }
+        set
+        {
+            current = value;
+            EventHandler handler = CurrentChanged;
+            if (handler != null) handler(null, EventArgs.Empty);
+        }
+    }
+
     // The theme to draw with for a choice (Dark, Light or System).
     internal static Theme Resolve(int choice)
     {
@@ -117,6 +131,20 @@ internal sealed class ThemedMenuRenderer : ToolStripProfessionalRenderer
     {
         this.theme = theme;
         RoundedEdges = false;
+    }
+
+    // The highlight under the pointer, painted here rather than left to the colour table: Windows can
+    // otherwise draw its own light-blue selection, which leaves white text unreadable in Dark.
+    protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+    {
+        if (!(e.Item.Selected || e.Item.Pressed) || !e.Item.Enabled)
+        {
+            base.OnRenderMenuItemBackground(e);
+            return;
+        }
+        var r = new Rectangle(2, 0, e.Item.Width - 4, e.Item.Height);
+        using (var brush = new SolidBrush(theme.Hover))
+            e.Graphics.FillRectangle(brush, r);
     }
 
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
