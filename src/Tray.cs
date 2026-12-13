@@ -69,7 +69,7 @@ internal sealed class Tray : ApplicationContext
             ContextMenuStrip = menu,
             Visible = true
         };
-        icon.MouseClick += (sender, e) => { if (e.Button == MouseButtons.Left) ShowKeypad(); };
+        icon.MouseClick += (sender, e) => { if (e.Button == MouseButtons.Left) ToggleKeypad(); };
 
         ApplyTheme();
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
@@ -198,6 +198,18 @@ internal sealed class Tray : ApplicationContext
     }
 
     // ---- Keypad ----
+
+    // Left-clicking the tray icon: hide the keypad (or its collapsed icon) when it's on screen, else bring it back.
+    private void ToggleKeypad()
+    {
+        if (keypad.Visible)
+        {
+            KeySender.ReleaseAll();
+            keypad.Hide();
+        }
+        else
+            ShowKeypad();
+    }
 
     private void ShowKeypad()
     {

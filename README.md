@@ -52,6 +52,7 @@ The keypad comes in two shapes: **two rows** (wide and low) or **three rows** (n
 - The **three squares** in the top strip cycle the key size: Small, Medium, Large, then back to Small. The filled square shows the current size, and the top-right corner stays where it is.
 - The **triangle** in the top strip collapses it to a small icon at the nearer side of the screen. Click the icon to bring the keypad back, or drag it to move it.
 - **✕** hides it in the tray. Click the tray icon, or start DictaPad again, to bring it back.
+- **Left-click the tray icon** to show or hide the keypad: it hides the keypad (or its collapsed icon) when it's on screen, and brings it back when it isn't.
 - **Tuck away when unused** keeps the keypad from sitting lit in one place, which can burn into an OLED screen: after the chosen time without use it collapses to its icon, and after the same time again it hides in the tray.
 
 ## The tray menu
@@ -60,7 +61,7 @@ Right-click DictaPad's tray icon:
 
 | Item | What it does |
 |---|---|
-| **Show DictaPad** | Brings the keypad back. Left-clicking the tray icon does the same. |
+| **Show DictaPad** | Brings the keypad back. Left-clicking the tray icon shows or hides it. |
 | **Size** | **Small**, **Medium** or **Large** keys. Bigger keys are easier to hit from further away. The three-squares button in the keypad's top strip does the same. |
 | **Theme** | **Dark** (the default), **Light**, or **System** to follow Windows' light or dark mode. Every label is 7:1 contrast or better. In Windows' high-contrast mode, DictaPad uses your high-contrast colours. |
 | **Start with Windows** | **Off**, **Show keypad**, **Show minimized icon** or **Keep hidden in tray**. |
