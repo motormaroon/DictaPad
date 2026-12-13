@@ -7,9 +7,9 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("DictaPad")]
 [assembly: AssemblyProduct("DictaPad")]
 [assembly: AssemblyDescription("A floating keypad for fixing and sending dictated text with the mouse")]
-[assembly: AssemblyVersion("0.1.1.0")]
-[assembly: AssemblyFileVersion("0.1.1.0")]
-[assembly: AssemblyInformationalVersion("0.1.1")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyInformationalVersion("1.0.0")]
 
 // Command line:
 //   DictaPad.exe                       start with the keypad showing, or show the running copy's keypad
