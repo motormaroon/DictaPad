@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using PowerLineStatus = System.Windows.Forms.PowerLineStatus;
 using System.Text;
 using System.Web.Script.Serialization;
 
@@ -18,6 +19,7 @@ internal static class SelfTest
         passed = failed = 0;
         try
         {
+            AwakeTransitions();
             KeysAreComplete();
             LayoutFillsTheGrid();
             ShortcutsLetGo();
@@ -58,6 +60,31 @@ internal static class SelfTest
         }
     }
 
+    private static void AwakeTransitions()
+    {
+        var mode = new AwakeMode();
+        var requests = new List<bool>();
+        Func<bool, bool> send = delegate(bool on) { requests.Add(on); return true; };
+        mode.Apply(true, PowerLineStatus.Offline, send);
+        Expect(mode.Enabled && !mode.Active && requests.Count == 0, "battery never starts an override");
+        mode.Apply(true, PowerLineStatus.Online, send);
+        mode.Apply(true, PowerLineStatus.Online, send);
+        Expect(mode.Active && requests.Count == 1 && requests[0], "AC starts one request");
+        mode.Apply(true, PowerLineStatus.Offline, send);
+        Expect(!mode.Active && mode.Enabled && !requests[1], "unplug releases request");
+        mode.Apply(true, PowerLineStatus.Online, send);
+        Expect(mode.Active && requests[2], "plugging back in resumes");
+        mode.Apply(true, PowerLineStatus.Unknown, send);
+        Expect(!mode.Active && !requests[3], "unknown power releases request");
+        mode.Apply(true, PowerLineStatus.Online, delegate { return false; });
+        Expect(mode.Failed && !mode.Active, "failed request is not shown as active");
+        mode.Apply(true, PowerLineStatus.Online, send);
+        mode.Apply(false, PowerLineStatus.Online, delegate { return false; });
+        Expect(mode.Failed && mode.Active, "failed release remains pending");
+        mode.Apply(false, PowerLineStatus.Online, send);
+        Expect(!mode.Enabled && !mode.Active && !mode.Failed && !requests[5], "disable retries release");
+    }
+
     private static void KeysAreComplete()
     {
         foreach (KeyDef key in AllKeys())
@@ -91,6 +118,23 @@ internal static class SelfTest
 
     private static void LayoutFillsTheGrid(KeyLayout layout)
     {
+        foreach (bool open in new[] { false, true })
+        {
+            var occupied = new HashSet<int>();
+            var names = new HashSet<string>();
+            bool valid = true;
+            foreach (KeyDef key in layout.VisibleKeys(open))
+            {
+                valid &= names.Add(key.Name);
+                for (int row = key.Row; row < key.Row + key.RowSpan; row++)
+                    for (int col = key.Column; col < key.Column + key.ColumnSpan; col++)
+                        valid &= row < layout.MainRows + (open ? 1 : 0) && col < layout.Columns
+                            && occupied.Add(row * layout.Columns + col);
+            }
+            foreach (KeyDef key in layout.Main) valid &= names.Contains(key.Name);
+            foreach (KeyDef key in layout.Fold) valid &= names.Contains(key.Name) == open;
+            Expect(valid && names.Contains(Keys.Awake.Name), layout.Name + " visible keys, fold open = " + open);
+        }
         var main = new int[layout.MainRows, layout.Columns];
         bool inside = true;
         foreach (KeyDef key in layout.Main)

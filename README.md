@@ -4,7 +4,7 @@
 
 DictaPad is a small floating keypad for working **hands off the keyboard** with speech-to-text. Start and stop dictation, fix what was transcribed, and send it, all with the mouse. It never takes the focus, so every key lands in the window you were typing in.
 
-![The DictaPad keypad in Dark: a tall microphone key on the left, then two rows of keys: punctuation, space bar, undo and redo arrows, a camera for Print Screen, the delete keys and the three Enter keys](docs/keypad-dark.png)
+![The two-row keypad in Dark mode, with a blue microphone key, an Awake key, and blue Shift+Enter and Ctrl+Enter labels](docs/keypad-dark.png)
 
 ## Get it
 
@@ -23,6 +23,7 @@ The files are not code-signed yet, so Windows SmartScreen may warn the first tim
 | `.` `,` `?` `"` | Types the character, correctly on any keyboard layout. |
 | ␣ (space bar) | Types a space. |
 | ↶ / ↷ | Undo (Ctrl+Z) / Redo (Ctrl+Y). |
+| Awake | Toggle automatic sleep prevention while plugged in. Blue **AC on** means active. **No AC** means enabled but paused until power returns. **AC off** restores normal sleep. Display timeout and manual sleep still work. The toggle resets on exit. |
 | 📷 (camera) | Print Screen. DictaPad hides itself first, so it isn't in your screenshot, and comes back when the capture is done. |
 | ⌫ | Backspace. Hold it to repeat, like the real key. |
 | ⌫ Word | Ctrl+Backspace: deletes the word before the cursor. Repeats while held. |
@@ -35,6 +36,7 @@ The files are not code-signed yet, so Windows SmartScreen may warn the first tim
 The third row holds the zoom keys, a magnifier with **−**, a magnifier with **+**, and **100%** (Ctrl+Numpad −, Ctrl+Numpad +, Ctrl+0, for zooming browsers and most apps when you sit further from the screen), and the `!` `:` `'` characters.
 
 Keys show a symbol wherever its meaning is obvious, and words only where it isn't (Del, ⌫ Word, Ctrl ↵, 100%).
+The **Shift+Enter** and **Ctrl+Enter** labels are blue in the Dark and Light themes, with solid Shift and return arrowheads.
 
 ![DictaPad in Light with the third row open: zoom out and zoom in magnifiers, 100%, exclamation mark, colon and apostrophe](docs/keypad-fold-light.png)
 
@@ -44,7 +46,7 @@ Click a key to use it; to cancel a click, move off the key before letting go. Th
 
 The keypad comes in two shapes: **two rows** (wide and low) or **three rows** (narrower and taller, with typing keys on top, fixing keys in the middle and the Enter keys at the bottom). Switch between them with the small grid button in the top strip, beside the collapse and close buttons. The right edge stays where it is, and DictaPad remembers your choice.
 
-![DictaPad's three-row layout in Dark: the microphone key on the left spanning all three rows; punctuation, space and camera on top; undo, redo and the delete keys in the middle; the Enter keys and the more-keys button at the bottom](docs/keypad-three-rows-dark.png)
+![DictaPad's three-row layout in Dark mode, with the microphone on the left, Awake in the top row, and the blue shortcut labels in the bottom row](docs/keypad-three-rows-dark.png)
 
 ## Moving it and putting it away
 

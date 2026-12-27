@@ -46,6 +46,8 @@ internal sealed class Keypad : Form
     private bool dragging, dragMoved;
     private Point dragStartCursor, dragStartLocation;
     private DateTime lastUsed = DateTime.MinValue;
+    private readonly AwakeMode awake = new AwakeMode();
+    private readonly Timer powerTimer = new Timer { Interval = 2000 };
     private readonly Timer repeatTimer = new Timer();
     private readonly ScreenshotHelper screenshot;
 
@@ -64,6 +66,7 @@ internal sealed class Keypad : Form
         layout = KeyLayout.All[settings.Layout];
         foldOpen = settings.FoldOpen;
         HideForScreenshots = settings.HideForScreenshots;
+        powerTimer.Tick += delegate { UpdateAwake(awake.Enabled); };
         repeatTimer.Tick += OnRepeat;
         screenshot = new ScreenshotHelper(this);
 
@@ -97,6 +100,9 @@ internal sealed class Keypad : Form
     protected override void WndProc(ref Message m)
     {
         const int WM_MOUSEACTIVATE = 0x0021, MA_NOACTIVATE = 3, WM_DPICHANGED = 0x02E0;
+        const int WM_POWERBROADCAST = 0x0218;
+        if (m.Msg == WM_POWERBROADCAST && awake != null && awake.Enabled)
+            UpdateAwake(true);
         if (m.Msg == WM_MOUSEACTIVATE)
         {
             m.Result = new IntPtr(MA_NOACTIVATE);
@@ -135,6 +141,8 @@ internal sealed class Keypad : Form
         if (disposing)
         {
             LetGo();
+            powerTimer.Dispose();
+            if (awake.Active) awake.Refresh(false);
             repeatTimer.Dispose();
             screenshot.Dispose();
             DisposeFonts();
@@ -243,9 +251,9 @@ internal sealed class Keypad : Form
     {
         int keyHeight = KeyHeights[sizeIndex];
         unit = Scale(keyHeight / 2.0);
-        pad = Scale(4);
-        gap = Math.Max(1, Scale(3));
-        radius = Scale(5);
+        pad = Scale(6);
+        gap = Math.Max(1, Scale(4));
+        radius = Scale(7);
         // The strip's buttons are real targets: at least 26 pixels tall at 100% scaling, growing with the keys.
         stripHeight = Scale(Math.Max(26, keyHeight * 0.62));
 
@@ -254,11 +262,8 @@ internal sealed class Keypad : Form
         collapsedSize = new Size(Scale(keyHeight), Scale(keyHeight));
 
         cells.Clear();
-        foreach (KeyDef key in layout.Main)
+        foreach (KeyDef key in layout.VisibleKeys(foldOpen))
             cells.Add(MakeCell(key, key.Row));
-        if (foldOpen)
-            foreach (KeyDef key in layout.Fold)
-                cells.Add(MakeCell(key, layout.MainRows + key.Row));
 
         int button = (int)(stripHeight * 1.3), spacing = Math.Max(1, Scale(2));
         closeRect = new Rectangle(expandedSize.Width - pad - button, pad, button, stripHeight - gap);
@@ -269,8 +274,8 @@ internal sealed class Keypad : Form
         gripRect = new Rectangle(pad, pad, button, closeRect.Height);
 
         DisposeFonts();
-        wordFont = new Font("Segoe UI Symbol", Scale(keyHeight * 0.30), FontStyle.Regular, GraphicsUnit.Pixel);
-        bigFont = new Font("Segoe UI Symbol", Scale(keyHeight * 0.46), FontStyle.Regular, GraphicsUnit.Pixel);
+        wordFont = new Font("Segoe UI Semibold", Scale(keyHeight * 0.30), FontStyle.Regular, GraphicsUnit.Pixel);
+        bigFont = new Font("Segoe UI Semibold", Scale(keyHeight * 0.46), FontStyle.Regular, GraphicsUnit.Pixel);
         punctuationFont = new Font("Segoe UI", Scale(keyHeight * 0.66), FontStyle.Bold, GraphicsUnit.Pixel);
         tallPunctuationFont = new Font("Segoe UI", Scale(keyHeight * 0.5), FontStyle.Bold, GraphicsUnit.Pixel);
 
@@ -480,32 +485,70 @@ internal sealed class Keypad : Form
     {
         KeyDef key = cell.Key;
         bool held = key.IsMic && KeySender.IsHolding;
-        bool accent = held || (key.Kind == KeyKind.Fold && foldOpen);
+        bool accent = (key.Kind == KeyKind.Awake && awake.Active) || (key.Kind == KeyKind.Fold && foldOpen);
+        bool accentFace = key.IsMic && !theme.IsHighContrast;
         bool down = pressed == cell && (pressedInside || key.Kind == KeyKind.Repeat);
 
         Color back, fore;
-        if (accent) { back = theme.Accent; fore = theme.AccentText; }
+        if (held) { back = theme.Pressed; fore = theme.PressedText; }
+        else if (accent) { back = theme.Accent; fore = theme.AccentText; }
         else if (down) { back = theme.Pressed; fore = theme.PressedText; }
         else if (hover == cell) { back = theme.Hover; fore = theme.HoverText; }
-        else { back = theme.Key; fore = theme.Text; }
+        else if (accentFace) { back = theme.Accent; fore = theme.AccentText; }
+        else
+        {
+            back = theme.Key;
+            fore = key.HasAccentLabel && !theme.IsHighContrast
+                ? theme.Link
+                : theme.Text;
+        }
 
         using (var brush = new SolidBrush(back))
             FillRounded(g, brush, cell.Bounds, radius);
-        if (!accent && !down)
+        if (!held && !accent && !down && !accentFace)
             using (var pen = new Pen(theme.Line))
                 DrawRounded(g, pen, cell.Bounds, radius);
 
         if (key.IsMic)
             DrawMic(g, cell.Bounds, fore);
+        else if (key.Kind == KeyKind.Awake)
+        {
+            Rectangle line = cell.Bounds;
+            line.Height /= 2;
+            line.Y += line.Height / 10;
+            DrawLabel(g, key.Label, wordFont, line, fore);
+            line.Y += line.Height - 2 * (line.Height / 10);
+            string status = awake.Failed ? "Error" : awake.Active ? "AC on" : awake.Enabled ? "No AC" : "AC off";
+            DrawLabel(g, status, wordFont, line, fore);
+        }
+        else if (key.IsPunctuation)
+            DrawPunctuation(g, key.Label, key.IsTallPunctuation ? tallPunctuationFont : punctuationFont, cell.Bounds, fore);
         else
-            DrawLabel(g, key.Label, key.IsTallPunctuation ? tallPunctuationFont : key.IsPunctuation ? punctuationFont : key.BigLabel ? bigFont : wordFont, cell.Bounds, fore);
+            DrawLabel(g, key.Label, key.BigLabel ? bigFont : wordFont, cell.Bounds, fore, key.HasAccentLabel);
+    }
+
+    // Centre the ink itself, so quotes and commas sit on the same visual axis.
+    private static void DrawPunctuation(Graphics g, string label, Font font, Rectangle r, Color colour)
+    {
+        using (var path = new GraphicsPath())
+        using (var transform = new Matrix())
+        using (var brush = new SolidBrush(colour))
+        using (var format = StringFormat.GenericTypographic)
+        {
+            path.AddString(label, font.FontFamily, (int)font.Style, font.Size, Point.Empty, format);
+            RectangleF ink = path.GetBounds();
+            transform.Translate(r.Left + (r.Width - ink.Width) / 2f - ink.Left,
+                                r.Top + (r.Height - ink.Height) / 2f - ink.Top);
+            path.Transform(transform);
+            g.FillPath(brush, path);
+        }
     }
 
     private const TextFormatFlags LabelFlags = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
 
     // A label is words and symbols separated by spaces, centred as a line. ⏎ and ⇧ are drawn as
     // shapes, because Windows' fonts turn them into coloured emoji; everything else is text.
-    private void DrawLabel(Graphics g, string label, Font font, Rectangle r, Color colour)
+    private void DrawLabel(Graphics g, string label, Font font, Rectangle r, Color colour, bool fillArrows = false)
     {
         string[] parts = label == " " ? new[] { label } : label.Split(' ');
         float em = font.Size; // pixels
@@ -524,8 +567,16 @@ internal sealed class Keypad : Form
         for (int i = 0; i < parts.Length; i++)
         {
             var box = new RectangleF(x, cy - em / 2f, widths[i], em);
-            if (parts[i] == "⏎")
-                DrawEnter(g, box, colour, em);
+            if (parts[i] == "⌫")
+                DrawBackspace(g, box, colour, em);
+            else if (parts[i] == "⋯")
+            {
+                using (var brush = new SolidBrush(colour))
+                    for (int j = 0; j < 3; j++)
+                        g.FillEllipse(brush, x + j * em * 0.32f, cy - em * 0.08f, em * 0.16f, em * 0.16f);
+            }
+            else if (parts[i] == "⏎")
+                DrawEnter(g, box, colour, em, fillArrows);
             else if (parts[i] == "⇧")
                 DrawShift(g, box, colour, em);
             else if (parts[i] == "↶" || parts[i] == "↷")
@@ -548,6 +599,8 @@ internal sealed class Keypad : Form
     {
         switch (part)
         {
+            case "⌫": return em * 1.08f;
+            case "⋯": return em * 0.8f;
             case "⏎": return em * 0.85f;
             case "⇧": return em * 0.7f;
             case "↶":
@@ -557,6 +610,21 @@ internal sealed class Keypad : Form
             case "⊖":
             case "⊕": return em * 0.95f;
             default: return 0;
+        }
+    }
+
+    private static void DrawBackspace(Graphics g, RectangleF box, Color colour, float em)
+    {
+        float x = box.Left, y = box.Top + em / 2, h = em * 0.32f;
+        using (var pen = new Pen(colour, Math.Max(1.4f, em * 0.085f)))
+        {
+            pen.LineJoin = LineJoin.Round;
+            pen.StartCap = pen.EndCap = LineCap.Round;
+            g.DrawPolygon(pen, new[] { new PointF(x, y), new PointF(x + h, y - h),
+                new PointF(box.Right, y - h), new PointF(box.Right, y + h), new PointF(x + h, y + h) });
+            float cx = (x + h + box.Right) / 2, d = h * 0.38f;
+            g.DrawLine(pen, cx - d, y - d, cx + d, y + d);
+            g.DrawLine(pen, cx - d, y + d, cx + d, y - d);
         }
     }
 
@@ -617,7 +685,7 @@ internal sealed class Keypad : Form
     }
 
     // ↵: down from the top right, then left, ending in an arrowhead.
-    private static void DrawEnter(Graphics g, RectangleF box, Color colour, float em)
+    private static void DrawEnter(Graphics g, RectangleF box, Color colour, float em, bool fillArrow)
     {
         using (var pen = new Pen(colour, Math.Max(1.4f, em * 0.09f)))
         {
@@ -625,8 +693,13 @@ internal sealed class Keypad : Form
             pen.LineJoin = LineJoin.Round;
             float right = box.Right - em * 0.08f, left = box.Left + em * 0.08f;
             float top = box.Top + em * 0.22f, mid = box.Top + em * 0.66f, head = em * 0.2f;
-            g.DrawLines(pen, new[] { new PointF(right, top), new PointF(right, mid), new PointF(left, mid) });
-            g.DrawLines(pen, new[] { new PointF(left + head, mid - head), new PointF(left, mid), new PointF(left + head, mid + head) });
+            var arrow = new[] { new PointF(left + head, mid - head), new PointF(left, mid), new PointF(left + head, mid + head) };
+            g.DrawLines(pen, new[] { new PointF(right, top), new PointF(right, mid), new PointF(fillArrow ? left + head : left, mid) });
+            if (fillArrow)
+                using (var brush = new SolidBrush(colour))
+                    g.FillPolygon(brush, arrow);
+            else
+                g.DrawLines(pen, arrow);
         }
     }
 
@@ -646,16 +719,15 @@ internal sealed class Keypad : Form
         }
     }
 
-    // ⇧: an outlined arrow pointing up.
+    // ⇧: a solid arrow pointing up.
     private static void DrawShift(Graphics g, RectangleF box, Color colour, float em)
     {
         float cx = box.Left + box.Width / 2f;
         float top = box.Top + em * 0.15f, mid = box.Top + em * 0.52f, bottom = box.Top + em * 0.85f;
         float half = box.Width / 2f - em * 0.04f, stem = em * 0.13f;
-        using (var pen = new Pen(colour, Math.Max(1.2f, em * 0.075f)))
+        using (var brush = new SolidBrush(colour))
         {
-            pen.LineJoin = LineJoin.Round;
-            g.DrawPolygon(pen, new[]
+            g.FillPolygon(brush, new[]
             {
                 new PointF(cx, top), new PointF(cx + half, mid), new PointF(cx + stem, mid), new PointF(cx + stem, bottom),
                 new PointF(cx - stem, bottom), new PointF(cx - stem, mid), new PointF(cx - half, mid),
@@ -949,10 +1021,24 @@ internal sealed class Keypad : Form
         return false;
     }
 
+    private void UpdateAwake(bool enabled)
+    {
+        bool active = awake.Active, failed = awake.Failed, previous = awake.Enabled;
+        awake.Refresh(enabled);
+        // Also retry failed releases and catch missed power broadcasts after resume.
+        powerTimer.Enabled = awake.Enabled || awake.Active;
+        if (active != awake.Active || previous != enabled || failed != awake.Failed)
+            Invalidate();
+    }
+
     private bool Fire(KeyDef key)
     {
         switch (key.Kind)
         {
+            case KeyKind.Awake:
+                UpdateAwake(!awake.Enabled);
+                return true;
+
             case KeyKind.Fold:
                 foldOpen = !foldOpen;
                 Relayout(true);

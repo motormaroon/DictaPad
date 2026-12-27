@@ -3,6 +3,8 @@
 Date: 2026-12-12
 Design: [design.md](design.md) (approved 2026-12-12)
 
+This is the original build plan. The [README](../README.md) documents the shipped controls and layouts.
+
 Each step ends with something that builds with no warnings and can be tried. All code is written for DictaPad: nothing is copied from, linked to or shared with other projects.
 
 ## Step 0: Throwaway test (before anything else)

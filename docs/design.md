@@ -1,7 +1,7 @@
 # DictaPad: design
 
 Date: 2026-12-12
-Status: draft, waiting for approval
+Status: implemented. The layout sketch below shows the original design. See the README for current screenshots.
 
 ## Why
 
@@ -71,6 +71,7 @@ Two main rows plus a fold-out row. The 🎤 key spans both main rows because it 
 | Space | The character U+0020 | Same as above. |
 | Undo | Ctrl+Z | |
 | Redo | Ctrl+Y | Works in Windows apps, Office, browsers, VS Code. |
+| Awake | No keystroke | Prevents automatic system sleep on AC power. The keypad thread requests `ES_SYSTEM_REQUIRED` and releases it when unplugged, toggled off, or closed. Display timeout and manual sleep remain available. |
 | PrtSc | Print Screen | See "Hiding for screenshots". |
 | ⌫ | Backspace | Repeats while held. |
 | ⌫Word | Ctrl+Backspace | Deletes the previous word. Repeats while held. |
@@ -83,7 +84,7 @@ Two main rows plus a fold-out row. The 🎤 key spans both main rows because it 
 
 **Holding to repeat:** ⌫, ⌫Word and Del repeat while the mouse button is held, using the user's Windows keyboard repeat delay and rate (`SystemInformation.KeyboardDelay` / `KeyboardSpeed`), so they behave like holding the real key.
 
-**Feedback:** a key draws pressed while the mouse button is down on it, and shows a hover state.
+**Feedback:** a key draws pressed while the mouse button is down on it, and shows a hover state. At rest, the microphone uses a blue fill. Shift+Enter and Ctrl+Enter use the regular key background with blue labels and solid arrowheads. The light theme uses a darker blue for readable labels, and Windows high-contrast mode uses system colours.
 
 ### Sizes
 

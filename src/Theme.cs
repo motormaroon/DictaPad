@@ -16,36 +16,36 @@ internal sealed class Theme
     internal Color Key, Text;               // a key at rest
     internal Color Hover, HoverText;        // under the pointer
     internal Color Pressed, PressedText;    // while clicked
-    internal Color Accent, AccentText;      // 🎤 held, fold-out row open
+    internal Color Accent, AccentText;      // microphone, active Awake and open fold-out
     internal Color Line;                    // key and window outlines
-    internal Color Link;                    // links in the About window, on the Key colour
+    internal Color Link;                    // links and highlighted labels on the Key colour
     internal Color MenuDisabledText;
 
     internal static readonly Theme Dark = new Theme
     {
         IsDark = true,
-        Back = Color.FromArgb(20, 20, 20),
-        StripText = Color.FromArgb(200, 200, 200),
-        Key = Color.FromArgb(43, 43, 43), Text = Color.White,
-        Hover = Color.FromArgb(62, 62, 62), HoverText = Color.White,
-        Pressed = Color.FromArgb(0, 84, 166), PressedText = Color.White,
-        Accent = Color.FromArgb(255, 181, 71), AccentText = Color.Black,
-        Line = Color.FromArgb(95, 95, 95),
-        Link = Color.FromArgb(130, 190, 255),
-        MenuDisabledText = Color.FromArgb(150, 150, 150),
+        Back = Color.FromArgb(15, 21, 33),
+        StripText = Color.FromArgb(190, 205, 227),
+        Key = Color.FromArgb(41, 52, 72), Text = Color.White,
+        Hover = Color.FromArgb(62, 82, 114), HoverText = Color.White,
+        Pressed = Color.FromArgb(23, 67, 142), PressedText = Color.White,
+        Accent = Color.FromArgb(136, 192, 255), AccentText = Color.FromArgb(8, 32, 69),
+        Line = Color.FromArgb(60, 74, 96),
+        Link = Color.FromArgb(154, 209, 255),
+        MenuDisabledText = Color.FromArgb(189, 202, 222),
     };
 
     internal static readonly Theme Light = new Theme
     {
         IsDark = false,
-        Back = Color.FromArgb(230, 230, 230),
-        StripText = Color.FromArgb(58, 58, 58),
-        Key = Color.White, Text = Color.Black,
-        Hover = Color.FromArgb(214, 228, 245), HoverText = Color.Black,
-        Pressed = Color.FromArgb(0, 84, 166), PressedText = Color.White,
-        Accent = Color.FromArgb(255, 181, 71), AccentText = Color.Black,
-        Line = Color.FromArgb(150, 150, 150),
-        Link = Color.FromArgb(0, 84, 166),
+        Back = Color.FromArgb(226, 233, 244),
+        StripText = Color.FromArgb(47, 63, 86),
+        Key = Color.White, Text = Color.FromArgb(22, 37, 62),
+        Hover = Color.FromArgb(212, 230, 255), HoverText = Color.Black,
+        Pressed = Color.FromArgb(23, 67, 142), PressedText = Color.White,
+        Accent = Color.FromArgb(136, 192, 255), AccentText = Color.FromArgb(8, 32, 69),
+        Line = Color.FromArgb(189, 202, 222),
+        Link = Color.FromArgb(23, 67, 142),
         MenuDisabledText = Color.FromArgb(110, 110, 110),
     };
 

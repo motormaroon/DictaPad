@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 internal enum KeyKind
 {
@@ -7,6 +8,7 @@ internal enum KeyKind
     Hold,       // held while the mouse button is down (🎤 = Ctrl+Space)
     Repeat,     // on mouse down, then repeating while held (the delete keys)
     Fold,       // opens or closes the fold-out row
+    Awake,      // AC-only idle sleep override
     Screenshot  // Print Screen, hiding the keypad first
 }
 
@@ -21,6 +23,10 @@ internal sealed class KeyDef
     internal int Row, Column, RowSpan = 1, ColumnSpan = 2;
 
     internal bool IsMic { get { return Kind == KeyKind.Hold; } }
+    internal bool HasAccentLabel
+    {
+        get { return Kind == KeyKind.Tap && Vk == KeySender.VkEnter && (Mods == Mods.Shift || Mods == Mods.Ctrl); }
+    }
 
     // Keys show a glyph wherever its meaning is obvious, words only where it isn't (Del, ⌫ Word,
     // Ctrl ⏎, 100%). Labels made only of glyphs are drawn larger than labels with words.
@@ -66,6 +72,7 @@ internal static class Keys
     internal static readonly KeyDef Space = new KeyDef { Label = "␣", Name = "Type a space", Kind = KeyKind.Text, Text = " " };
     internal static readonly KeyDef Undo = Shortcut("↶", "Undo (Ctrl+Z)", KeyKind.Tap, Mods.Ctrl, KeySender.VkZ);
     internal static readonly KeyDef Redo = Shortcut("↷", "Redo (Ctrl+Y)", KeyKind.Tap, Mods.Ctrl, KeySender.VkY);
+    internal static readonly KeyDef Awake = new KeyDef { Label = "Awake", Name = "Keep awake on AC", Kind = KeyKind.Awake };
     internal static readonly KeyDef PrintScreen = Shortcut("⎙", "Print Screen", KeyKind.Screenshot, Mods.None, KeySender.VkPrintScreen);
     internal static readonly KeyDef Backspace = Shortcut("⌫", "Backspace", KeyKind.Repeat, Mods.None, KeySender.VkBackspace);
     internal static readonly KeyDef DeleteWord = Shortcut("⌫ Word", "Delete word (Ctrl+Backspace)", KeyKind.Repeat, Mods.Ctrl, KeySender.VkBackspace);
@@ -108,7 +115,7 @@ internal sealed class KeyLayout
         {
             Keys.Mic.At(0, 0, 3, 2),
             Keys.Period.At(0, 3, 2), Keys.Comma.At(0, 5, 2), Keys.Question.At(0, 7, 2), Keys.Quote.At(0, 9, 2),
-            Keys.Space.At(0, 11, 3), Keys.Undo.At(0, 14, 3), Keys.Redo.At(0, 17, 3), Keys.PrintScreen.At(0, 20, 3),
+            Keys.Space.At(0, 11, 3), Keys.Undo.At(0, 14, 2), Keys.Redo.At(0, 16, 2), Keys.PrintScreen.At(0, 18, 2), Keys.Awake.At(0, 20, 3),
             Keys.Backspace.At(1, 3, 2), Keys.DeleteWord.At(1, 5, 3), Keys.Delete.At(1, 8, 3),
             Keys.Enter.At(1, 11, 4), Keys.ShiftEnter.At(1, 15, 3), Keys.CtrlEnter.At(1, 18, 3), Keys.More.At(1, 21, 2),
         },
@@ -127,9 +134,9 @@ internal sealed class KeyLayout
         {
             Keys.Mic.At(0, 0, 3, 3),
             Keys.Period.At(0, 3, 2), Keys.Comma.At(0, 5, 2), Keys.Question.At(0, 7, 2), Keys.Quote.At(0, 9, 2),
-            Keys.Space.At(0, 11, 3), Keys.PrintScreen.At(0, 14, 3),
-            Keys.Undo.At(1, 3, 3), Keys.Redo.At(1, 6, 3), Keys.Backspace.At(1, 9, 2), Keys.DeleteWord.At(1, 11, 3), Keys.Delete.At(1, 14, 3),
-            Keys.Enter.At(2, 3, 5), Keys.ShiftEnter.At(2, 8, 3), Keys.CtrlEnter.At(2, 11, 4), Keys.More.At(2, 15, 2),
+            Keys.Space.At(0, 11, 3), Keys.Awake.At(0, 14, 3),
+            Keys.Undo.At(1, 3, 3), Keys.Redo.At(1, 6, 3), Keys.Backspace.At(1, 9, 2), Keys.DeleteWord.At(1, 11, 3), Keys.PrintScreen.At(1, 14, 3),
+            Keys.Enter.At(2, 3, 4), Keys.ShiftEnter.At(2, 7, 3), Keys.CtrlEnter.At(2, 10, 3), Keys.Delete.At(2, 13, 2), Keys.More.At(2, 15, 2),
         },
         Fold = new[]
         {
@@ -137,6 +144,27 @@ internal sealed class KeyLayout
             Keys.Exclamation.At(0, 9, 2), Keys.Colon.At(0, 11, 2), Keys.Apostrophe.At(0, 13, 2),
         },
     };
+
+    // With the extra row visible, move More into its empty corner and widen row three.
+    internal IEnumerable<KeyDef> VisibleKeys(bool open)
+    {
+        foreach (KeyDef key in Main)
+        {
+            if (open && this == ThreeRows && key.Row == 2) continue;
+            yield return key;
+        }
+        if (!open) yield break;
+        if (this == ThreeRows)
+        {
+            yield return Keys.Enter.At(2, 3, 5);
+            yield return Keys.ShiftEnter.At(2, 8, 3);
+            yield return Keys.CtrlEnter.At(2, 11, 3);
+            yield return Keys.Delete.At(2, 14, 3);
+            yield return Keys.More.At(3, 15, 2);
+        }
+        foreach (KeyDef key in Fold)
+            yield return key.At(MainRows + key.Row, key.Column, key.ColumnSpan);
+    }
 
     internal static readonly KeyLayout[] All = { TwoRows, ThreeRows };
 }
